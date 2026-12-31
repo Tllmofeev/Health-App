@@ -1396,7 +1396,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.21';
+const APP_V = '2.22';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1796,7 +1796,7 @@ const restScene = (() => {
     const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)', dark = UI.light ? 'var(--li)' : '#120d22', shade = UI.light ? 'rgba(80,50,160,.16)' : 'rgba(0,0,0,.5)';
     const dq = [[-30, 0, ZD], [-30, 192, ZD], [30, 192, ZD], [30, 0, ZD]], cardB = card.bottom - sr.top + scr.scrollTop;
     /* экран проектора — большое полотно на дальней стене, над головой сидящего: от края карточки до макушки */
-    const sy1 = fy - 150 * E.u, sy0 = Math.max(cardB + 10, Math.min(cardB + 24, sy1 - 96)); SR = {x0: W * .25, x1: W * .93, y0: sy0, y1: Math.max(sy0 + 40, sy1)};
+    const sy1 = fy - 150 * E.u, sy0 = Math.max(cardB + 10, Math.min(cardB + 24, sy1 - 96)); SR = {x0: W * .25, x1: W * .93, y0: sy0, yc: Math.max(sy0 + 40, sy1), y1: Math.max(sy0 + 40, fy - 80 * E.u)};      /* полотно уходит вниз за человека: он, стул и столик стоят перед ним и вырезают в нём свой контур; yc — низ свободной части, где идёт картинка */
     svg.innerHTML = `<defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${F(fy - 180 * E.u)}" y2="${fy}"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient>
       <radialGradient id="rg"><stop offset="0" stop-color="var(--li2)" stop-opacity=".26"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient>
       <linearGradient id="rl" x1="0" x2="1"><stop offset="0" stop-color="${top}" stop-opacity=".55"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient>
@@ -1814,13 +1814,13 @@ const restScene = (() => {
     el.note.textContent = 'Курить вредно. Трюк выполнен профессионалом.';
     el.pa = Array.from({length: 30}, () => mk('path', {}, el.figA)); el.pb = Array.from({length: 30}, () => mk('path', {}, el.fig));
     el.sh = [0, 1, 2].map(() => mk('path', {}, el.shadows)); el.puffs = Array.from({length: 6}, () => mk('circle', {opacity: 0}, el.smoke));
-    const sw = SR.x1 - SR.x0, shh = SR.y1 - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, U = '"Unbounded","Arial Black",sans-serif';
-    el.scb = mk('rect', {x: F(SR.x0), y: F(SR.y0), width: F(sw), height: F(shh), fill: top, opacity: .13}, el.scr); el.sdots = mk('path', {fill: top, opacity: .5}, el.scr);
+    const sw = SR.x1 - SR.x0, shf = SR.y1 - SR.y0, shh = SR.yc - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, U = '"Unbounded","Arial Black",sans-serif';
+    el.scb = mk('rect', {x: F(SR.x0), y: F(SR.y0), width: F(sw), height: F(shf), fill: top, opacity: .13}, el.scr); el.sdots = mk('path', {fill: top, opacity: .5}, el.scr);
     el.sgr = mk('path', {...st, stroke: top, 'stroke-width': 2, opacity: .7}, el.scr); el.sH = mk('g', {fill: top}, el.scr); el.sHr = [0, 1, 2, 3, 4].map(() => mk('rect', {}, el.sH));
     el.slead = mk('g', {fill: 'none', stroke: top, 'stroke-width': 2}, el.scr); mk('circle', {cx: F(scx), cy: F(scy), r: F(sm * .34)}, el.slead); mk('circle', {cx: F(scx), cy: F(scy), r: F(sm * .27)}, el.slead); mk('path', {d: `M${F(SR.x0)} ${F(scy)}H${F(SR.x1)}M${F(scx)} ${F(SR.y0)}V${F(SR.y1)}`, opacity: .5}, el.slead); el.ssw = mk('path', {}, el.slead);
     el.snum = mk('text', {x: F(scx), y: F(scy + sm * .13), 'text-anchor': 'middle', fill: top, 'font-family': U, 'font-weight': 700, 'font-size': F(sm * .36)}, el.scr);
     el.send = mk('text', {x: F(scx), y: F(scy + sm * .06), 'text-anchor': 'middle', fill: top, 'font-family': U, 'font-weight': 700, 'font-size': F(Math.min(sm * .2, sw * .1)), 'letter-spacing': '.08em'}, el.scr); el.send.textContent = 'КОНЕЦ';
-    el.scf = mk('rect', {x: F(SR.x0 + 1), y: F(SR.y0 + 1), width: F(sw - 2), height: F(shh - 2), rx: 6, ...st, opacity: .45}, el.scr);
+    el.scf = mk('rect', {x: F(SR.x0 + 1), y: F(SR.y0 + 1), width: F(sw - 2), height: F(shf - 2), rx: 6, ...st, opacity: .45}, el.scr);
     el.zz = [0, 1, 2].map(() => mk('text', {fill: 'var(--li)', 'font-family': U, 'font-weight': 700, opacity: 0})); el.zz.forEach(z => { z.textContent = 'z'; });
     el.ball = mk('circle', {fill: top, opacity: 0}); el.spark = mk('circle', {fill: '#ffd9a8', opacity: 0}); el.fold = mk('path', {fill: top, stroke: 'var(--li2)', 'stroke-width': 1});
     el.bd = [15, 10, 5, 2].map((r, i) => mk('ellipse', {fill: i === 3 ? top : 'var(--bg)', stroke: 'var(--li2)', 'stroke-width': 1.3}, el.board)); el.stuck = mk('path', {...st, stroke: top, 'stroke-width': 1.8}, el.board);
@@ -1947,7 +1947,7 @@ const restScene = (() => {
     el.zz.forEach((z, i) => { const q = o.zz >= 0 ? ((o.zz - i * .9) % 2.7) / 2.7 : -1; if (!(q > 0 && q < 1) || o.zz < i * .9) return z.setAttribute('opacity', 0); const h = P([3 + 10 * q + 3 * Math.sin(q * 6 + i), 128 + 46 * q, ZC + 2 + 16 * q]); z.setAttribute('x', F(h[0])); z.setAttribute('y', F(h[1])); z.setAttribute('font-size', F((7 + 9 * q) * E.u)); z.setAttribute('opacity', (.85 * Math.sin(Math.PI * q)).toFixed(2)); });
     /* проектор: луч и картинка на стене появляются из темноты */
     const sk = o.scr || 0, fl = o.fl || 0; el.scr.setAttribute('opacity', (sk * fl).toFixed(2)); el.beam.setAttribute('opacity', (.05 * sk * fl).toFixed(3));
-    if (sk > 0) { const ft = o.ft, sw = SR.x1 - SR.x0, shh = SR.y1 - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, lead = ft < 3, end = ft > 10.6;
+    if (sk > 0) { const ft = o.ft, sw = SR.x1 - SR.x0, shf = SR.y1 - SR.y0, shh = SR.yc - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, lead = ft < 3, end = ft > 10.6;
       /* сеанс: обратный отсчёт, как на старой плёнке — короткий фильм про значок приложения — «КОНЕЦ» */
       el.slead.setAttribute('opacity', lead ? 1 : 0); el.snum.setAttribute('opacity', lead ? 1 : 0); el.send.setAttribute('opacity', end ? 1 : 0); for (const e of [el.sgr, el.sH, el.sdots]) e.setAttribute('opacity', lead || end ? 0 : 1);
       if (lead) { const a = (ft % 1) * 6.283 - 1.571; el.ssw.setAttribute('d', `M${F(scx)} ${F(scy)}L${F(scx + sm * .34 * Math.cos(a))} ${F(scy + sm * .34 * Math.sin(a))}`); el.snum.textContent = String(3 - Math.max(0, Math.min(2, Math.floor(ft)))); }
