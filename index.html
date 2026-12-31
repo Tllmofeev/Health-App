@@ -26,7 +26,7 @@
 :root{color-scheme:dark;--bg:#050507;--card:#0d0c12;--card2:#12101a;--ink:#fff;--soft:#8f8d99;--line:#23212c;--edge:#4a4658;--li:#d9c4ff;--li2:#a78bfa;--on:#0b0812;--well:#08070c;--glow:#1a1330;--press:#221b36;--bar:rgba(8,7,12,.94);--rgb:217,196,255;--bad:#ff8f8f;--warn-bg:#2a1113;--warn-line:#7a2e2e;--warn-ink:#ffb4b4}
 :root[data-theme=light]{color-scheme:light;--bg:#f5f2fb;--card:#fff;--card2:#fff;--ink:#15111f;--soft:#6a6680;--line:#e3dcf1;--edge:#c4bbd9;--li:#6a3fd0;--li2:#8b62e8;--on:#fff;--well:#f3effa;--glow:#e2d6ff;--press:#ece4ff;--bar:rgba(255,255,255,.94);--rgb:106,63,208;--bad:#b3261e;--warn-bg:#fdecec;--warn-line:#e7b0b0;--warn-ink:#8c1d18}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Golos Text",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;padding:0 max(14px,env(safe-area-inset-left)) calc(96px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Golos Text",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;padding:0 max(14px,env(safe-area-inset-left)) calc(76px + env(safe-area-inset-bottom))}
 h1,h2,.u{font-family:"Unbounded","Arial Black",sans-serif;text-transform:uppercase;margin:0}
 button,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0}
@@ -43,9 +43,11 @@ header{padding:max(6px,env(safe-area-inset-top)) 0 18px;background:radial-gradie
 .day{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
 .day button{font-size:24px;color:var(--soft)}
 .day p{margin:0;text-align:center;font-size:13px;color:var(--soft)}
-#now{display:block;margin:0 auto;font-size:13px;color:var(--li);text-decoration:underline;text-underline-offset:3px}
+/* «Сегодня» стоит справа от заголовка и не сдвигает страницу при появлении */
+.ttl{position:relative}
+#now{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:34px;height:34px;padding:0 14px;border:1px solid var(--li2);border-radius:17px;font-size:13px;color:var(--li)}
 #now[hidden]{display:none}
-h1{font-size:clamp(25px,8vw,34px);font-weight:700;line-height:1.08;margin:8px 0 14px}
+h1{font-size:clamp(22px,7vw,28px);font-weight:700;line-height:1.08;margin:6px 0 12px;color:var(--li)}
 h1 span{display:block;color:var(--li)}
 .prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--li2),var(--li));border-radius:3px;transition:width .25s}
@@ -60,9 +62,8 @@ h1 span{display:block;color:var(--li)}
     <p id="date">&nbsp;</p>
     <button id="next" aria-label="Следующий день">›</button>
   </div>
-  <button id="now" hidden>К сегодняшнему дню</button>
-  <h1>Тренировка <span>и питание</span></h1>
-  <div class="rings"><div><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-gym" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Зал</span><b id="rv-gym">&nbsp;</b></p></div><div><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-food" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Питание</span><b id="rv-food">&nbsp;</b></p></div><div><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-day" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>День</span><b id="rv-day">&nbsp;</b></p></div></div>
+  <div class="ttl"><h1 id="title">Тренировка</h1><button id="now" hidden>Сегодня</button></div>
+  <div class="rings"><div data-tab="gym"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-gym" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Зал</span><b id="rv-gym">&nbsp;</b></p></div><div data-tab="food"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-food" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Питание</span><b id="rv-food">&nbsp;</b></p></div><div data-tab="rest"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-day" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>День</span><b id="rv-day">&nbsp;</b></p></div></div>
   <p class="sum"><b id="count">&nbsp;</b><span id="save" role="status">&nbsp;</span></p>
 </header>
 <section id="tip" hidden><p class="note" id="tip-t"></p><div class="acts2"><button id="tip-no">Позже</button><button id="tip-yes">Сохранить копию</button></div></section>
@@ -118,7 +119,7 @@ li:last-child{border:0}
 #edit[hidden],#p-apply[hidden],#n-cl[hidden]{display:none}
 /* кольца прогресса */
 .rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.rings div{display:flex;align-items:center;gap:8px}
+.rings div{display:flex;align-items:center;gap:8px;cursor:pointer}
 .rings svg{width:38px;height:38px;flex:none;transform:rotate(-90deg)}
 .rings circle{fill:none;stroke-width:4;stroke:var(--line)}
 .rings .fg{stroke:var(--li);stroke-linecap:round;transition:stroke-dasharray .35s}
@@ -227,18 +228,19 @@ dialog .stat b{font-size:20px}
     <div class="chips" id="types" role="group" aria-label="Вид тренировки"></div>
     <div id="plan" hidden></div>
     <div class="tools"><button id="b-focus" aria-pressed="false">По одному упражнению</button><button id="b-rep">Отчёт тренеру</button></div>
+    <div class="tools" id="t-idle"><span>Отдых запускается сам после подхода. Вручную:</span><button data-s="120">2:00</button><button data-s="150">2:30</button></div>
     <div class="sess" id="sess"><p><span id="w-lab">Тренировка не начата</span><b id="w-time"></b></p><button id="w-reset" hidden>Сбросить</button><button id="w-go">Начать</button>
       <div class="adj" id="w-adj" role="group" aria-label="Поправить время тренировки" hidden><span id="w-adjt">Поправить время, мин</span><button data-adj="-5" aria-label="Убрать 5 минут">−5</button><button data-adj="-1" aria-label="Убрать 1 минуту">−1</button><button data-adj="1" aria-label="Добавить 1 минуту">+1</button><button data-adj="5" aria-label="Добавить 5 минут">+5</button></div></div>
     <p id="gym-off" hidden>Сегодня без зала. Остаются еда, шаги и сон.</p>
     <div id="gym-list"></div>
   </section>
-  <section id="food"><div class="head"><h2>Питание</h2></div><div id="food-list"></div></section>
-  <section id="rest"><div class="head"><h2>Весь день</h2></div><div id="rest-list"></div>
+  <section id="food" hidden><div class="head"><h2>Питание</h2></div><div id="food-list"></div></section>
+  <section id="rest" hidden><div class="head"><h2>Весь день</h2></div><div id="rest-list"></div>
     <h3>Замеры и заметка</h3>
     <div class="two meas"><div><label for="m-steps">Шаги, число</label><input id="m-steps" inputmode="numeric" maxlength="7" placeholder="из «Здоровья»"></div><div><label for="m-bw">Вес тела, кг</label><input id="m-bw" inputmode="decimal" maxlength="5" placeholder="раз в неделю"></div></div>
     <label for="m-note">Заметка к дню, попадёт в отчёт</label><textarea id="m-note" rows="2" maxlength="500"></textarea>
   </section>
-  <section id="stats">
+  <section id="stats" hidden>
     <div class="head"><h2>Статистика</h2></div>
     <div class="stat">
       <p><b id="s-gym">0</b>зал, дней из 7</p>
@@ -247,11 +249,12 @@ dialog .stat b{font-size:20px}
       <p><b id="s-streak">0</b>серия, дней подряд</p>
     </div>
     <div id="cal" role="group" aria-label="Календарь: чем ярче день, тем больше выполнено"></div>
-    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы открыть его.</p>
+    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы посмотреть его.</p>
+    <div id="daysum"></div>
     <p class="note" id="s-extra"></p>
     <div id="bw-box" hidden><h3>Вес тела</h3><svg id="bw-chart" class="spark" role="img" aria-label="График веса тела"></svg><p class="note" id="bw-info"></p></div>
   </section>
-  <section id="data">
+  <section id="data" hidden>
     <div class="head"><h2>Данные</h2></div>
     <p class="note">Отметки и правки программы хранятся только в этом телефоне и никуда не отправляются. <span id="d-info"></span></p>
     <div class="acts2"><button id="b-exp">Сохранить копию</button><label>Восстановить<input type="file" id="f-imp" accept=".json,application/json" aria-label="Восстановить из копии"></label></div>
@@ -264,9 +267,25 @@ dialog .stat b{font-size:20px}
 </div>
 
 <style>
-#timer{position:fixed;left:0;right:0;bottom:0;padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#timer{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));padding:8px max(14px,env(safe-area-inset-left));background:var(--bar);border-top:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #timer>div{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px}
-#timer [hidden]{display:none}
+#timer[hidden]{display:none}
+body.timing{padding-bottom:calc(146px + env(safe-area-inset-bottom))}
+#t-idle{align-items:center}
+#t-idle span{flex:1 0 100%;font-size:12px;color:var(--soft)}
+#t-idle button{color:var(--ink);font-variant-numeric:tabular-nums}
+/* нижние вкладки */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 max(6px,env(safe-area-inset-left)) env(safe-area-inset-bottom);background:var(--bar);border-top:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+nav button{display:grid;justify-items:center;align-content:center;gap:3px;height:58px;min-height:58px;font-size:11px;color:var(--soft)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--li);font-weight:600}
+main>section[hidden]{display:none}
+#food .head,#rest .head,#stats .head,#data .head{display:none}
+#food,#rest,#stats,#data{padding-top:8px}
+#food h3:first-child{margin-top:8px}
+#daysum{margin:10px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--well);font-size:13px}
+#daysum b{display:block;font-weight:600;margin-bottom:2px}
+#daysum button{min-height:36px;margin-top:6px;color:var(--li);text-decoration:underline;text-underline-offset:3px}
 #timer span{flex:1;font-size:13px;color:var(--soft)}
 #timer button{min-width:76px;height:46px;border:1px solid var(--edge);border-radius:23px;font-weight:600}
 #t-left{font:700 30px "Unbounded",sans-serif;font-variant-numeric:tabular-nums;color:var(--li)}
@@ -282,11 +301,17 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 inherit;font-family:inher
 #e-ok,#a-yes,#r-pic,#f-rep,#n-ok,#tip-yes{background:var(--li);border-color:var(--li);color:var(--on)}
 #e-del{color:var(--bad);flex:none;padding:0 14px}
 </style>
-<div id="timer">
+<div id="timer" hidden>
   <i id="t-line"></i>
-  <div id="t-idle"><span>Таймер отдыха. Запускается сам после подхода.</span><button data-s="120">2:00</button><button data-s="150">2:30</button></div>
-  <div id="t-run" hidden><b id="t-left">2:00</b><span id="t-what"></span><button id="t-stop">Стоп</button></div>
+  <div id="t-run"><b id="t-left">2:00</b><span id="t-what"></span><button id="t-stop">Стоп</button></div>
 </div>
+<nav aria-label="Разделы">
+  <button data-tab="gym" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6 7v10M18 7v10M3.5 9.5v5M20.5 9.5v5"/></svg>Зал</button>
+  <button data-tab="food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0ZM9 4c0 1.5 1.5 1.5 1.5 3M14 4c0 1.5 1.5 1.5 1.5 3"/></svg>Питание</button>
+  <button data-tab="rest"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>День</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Итоги</button>
+  <button data-tab="data"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Данные</button>
+</nav>
 <dialog id="dlg" aria-labelledby="e-h">
   <h2 id="e-h">Пункт программы</h2>
   <label for="e-t">Название</label><input id="e-t" maxlength="80">
@@ -338,27 +363,27 @@ const clone = o => JSON.parse(JSON.stringify(o));
 /* ---------- Программа по умолчанию. Новые версии приходят из program.json ---------- */
 const DEF = {
   workouts: [{id:'test', name:'I', groups:[
-    {h:'Разминка', items:[{id:'warm', t:'Беговая дорожка', d:'15 минут, наклон 10, скорость 5,6'}, {id:'row', t:'Гребля', d:'2–3 минуты на небольших оборотах', opt:true}]},
-    {h:'Силовые', note:'Отдых между подходами максимум 2 минуты, между упражнениями 2,5. Уложиться в час, с кардио в полтора.', items:[
-      {id:'pull',  t:'Подтягивания широким хватом', d:'4×15, без веса. Сколько получится чисто, без гравитрона. Внизу опускаться ниже. Вверху плечи вниз, лопатки вместе, тянуться грудью. Работать спиной, а не руками.', sets:N(4), r:15},
+    {h:'Разминка', items:[{id:'warm', t:'Беговая дорожка', d:'15 минут, наклон 10, скорость 5,6'}, {id:'row', t:'Гребля', d:'2–3 минуты в спокойном темпе', opt:true}]},
+    {h:'Силовые', note:'Отдых между подходами до 2 минут, между упражнениями до 2,5. Силовая часть до часа, вместе с кардио до полутора часов.', items:[
+      {id:'pull',  t:'Подтягивания широким хватом', d:'4×15, без веса. Столько чистых повторов, сколько получится, без гравитрона. Внизу опускаться до конца. Вверху плечи опущены, лопатки сведены, тянуться грудью. Работать спиной, а не руками.', sets:N(4), r:15},
       {id:'lever', t:'Вертикальная тяга в хаммере', d:'4×15, 40 кг (по 20 на сторону)', sets:N(4), r:15, kg:40},
       {id:'cable', t:'Тяга к поясу одной рукой, нижний блок', d:'3×15, 15 кг', sets:N(3), r:15, kg:15},
-      {id:'tri',   t:'Разгибание рук на трицепс, блок', d:'По 12–15 повторов, на 45 кг 12 или даже 10', sets:['30 кг','35 кг','40 кг','45 кг'], r:15},
+      {id:'tri',   t:'Разгибание рук на трицепс, блок', d:'12–15 повторов в подходе, на 45 кг допустимо 10–12', sets:['30 кг','35 кг','40 кг','45 кг'], r:15},
       {id:'dips',  t:'Брусья', d:'4×15, без веса', sets:N(4), r:15},
       {id:'legs',  t:'Подъём ног в висе, руки в петлях', d:'4×15', sets:N(4), r:15}
     ]},
     {h:'Кардио', items:[{id:'tread', t:'Беговая дорожка', d:'30 минут, наклон 10, скорость 5,6, пульс 110–130'}]},
-    {h:'Для тренера', items:[{id:'video', t:'Видео', d:'Снять каждое упражнение и отправить'}]}
+    {h:'Отчёт', items:[{id:'video', t:'Видео упражнений', d:'Снять каждое упражнение и отправить тренеру'}]}
   ]}],
   food: [
     {id:'meal1', t:'Завтрак', d:'Приготовить дома, любой вариант из плана питания'},
     {id:'meal2', t:'Второй приём', d:'Двойная порция риса, порция курицы, порция овощей на гриле'},
-    {id:'meal3', t:'Третий приём', d:'То же самое: рис, курица, овощи'},
-    {id:'clean', t:'Только здоровая еда', d:'Без других доставок и китайской еды'}
+    {id:'meal3', t:'Третий приём', d:'Двойная порция риса, порция курицы, порция овощей на гриле'},
+    {id:'clean', t:'Без вредной еды', d:''}
   ],
   day: [
-    {id:'steps', t:'10 000 шагов', d:'Улица и дорожка считаются одинаково'},
-    {id:'sleep', t:'Сон', d:'Обязательно, как еда и тренировки'}
+    {id:'steps', t:'10 000 шагов', d:'Прогулка и дорожка считаются вместе'},
+    {id:'sleep', t:'Сон', d:'Так же важен, как питание и тренировки'}
   ]
 };
 const validItems = a => Array.isArray(a) && a.every(it => it && typeof it.id === 'string' && typeof it.t === 'string' && (it.sets === undefined || Array.isArray(it.sets)));
@@ -536,7 +561,7 @@ let hold = null;
 function grab(el) {
   const d = el.dataset, li = el.closest('li');
   const id = li ? '#' + CSS.escape(li.id) + ' ' : '';
-  const sel = d.t ? id + `[data-t="${d.t}"]` : d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
+  const sel = d.d ? `.cal[data-d="${d.d}"]` : d.t ? id + `[data-t="${d.t}"]` : d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
   if (!sel) return;
   hold = {sel, alt: [id + '[data-x]', id + '.txt'], top: el.getBoundingClientRect().top};
   setTimeout(() => { hold = null; }, 0);
@@ -627,6 +652,10 @@ function stats() {
     h += `<button class="cal${d === t ? ' now' : ''}${d === cur ? ' sel' : ''}${f > (UI.light ? .7 : .4) ? ' hi' : f ? ' lo' : ''}" data-d="${d}"${d > t ? ' disabled' : ''} style="background:rgba(var(--rgb),${f ? (.14 + .86*f).toFixed(2) : 0})" aria-label="${parse(d).toLocaleDateString('ru-RU', {day:'numeric', month:'long'})}, выполнено ${Math.round(f*100)}%">${parse(d).getDate()}</button>`;
   }
   $('#cal').innerHTML = h;
+  const c = {gym:[0,0], food:[0,0], day:[0,0]}, m = marks();
+  for (const {part, it} of shown) if (!it.opt) { c[part][1]++; if (isOn(it, m)) c[part][0]++; }
+  const one = (n, q) => n + ' ' + (q[1] ? q[0] + ' из ' + q[1] : 'нет');
+  $('#daysum').innerHTML = `<b>${esc(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}))}</b>${esc(one('Зал', c.gym) + ', ' + one('питание', c.food) + ', ' + one('день', c.day) + (m.t1 > m.t0 ? '. Тренировка ' + span(m.t1 - m.t0) : '') + '.')}<br><button data-open="gym">Открыть этот день</button>`;
 }
 
 function info() {
@@ -706,7 +735,7 @@ function stop() { T = null; try { localStorage.removeItem('zal-timer'); } catch 
 function run() {
   clearInterval(tick);
   const on = !!T;
-  $('#t-idle').hidden = on; $('#t-run').hidden = !on;
+  $('#timer').hidden = !on; document.body.classList.toggle('timing', on);
   $('#timer').classList.remove('over');
   $('#t-line').style.width = '0';
   if (!on) return;
@@ -780,7 +809,8 @@ $('#main').addEventListener('click', e => {
   } else if (d.o) { openId = openId === d.o ? null : d.o; selId = null; build(); }
   else if (d.n) { const g = shown.filter(x => x.part === 'gym'), i = g.findIndex(x => x.it.id === focusId) + (+d.n); if (g[i]) { focusId = g[i].it.id; selId = null; build(); } }
   else if (d.t) { const x = of(d.i); if (!x) return; const n = Math.max(0, Math.min(600, doneMin(x.it, m) + (+d.t))); mark({f: {...(m.f || {}), [x.it.id]: {r: n, w: 0}}}); }
-  else if (d.d) { go(d.d); scrollTo(0, 0); }
+  else if (d.d) { go(d.d); }
+  else if (d.open) { setTab(d.open); }
   else if (d.h) { const x = of(d.h); if (x) openHistory(x.it); }
 });
 $('#types').addEventListener('click', e => {
@@ -880,6 +910,20 @@ $('#r-copy').addEventListener('click', async () => {
 });
 $('#r-share').addEventListener('click', () => { navigator.share({text: $('#r-text').value}).catch(() => {}); });
 const go = d => { cur = d; selId = openId = focusId = null; build(); };
+/* разделы: на экране один, переключаются нижними вкладками и кольцами в шапке */
+const TABS = {gym:'Тренировка', food:'Питание', rest:'День', stats:'Итоги', data:'Данные'};
+let tab = 'gym';
+try { const q = localStorage.getItem('zal-tab'); if (TABS[q]) tab = q; } catch {}
+function setTab(t, keepScroll) {
+  if (!TABS[t]) return;
+  tab = t; try { localStorage.setItem('zal-tab', t); } catch {}
+  for (const id in TABS) document.getElementById(id).hidden = id !== t;
+  $('#title').textContent = TABS[t];
+  document.querySelectorAll('nav button').forEach(b => { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (!keepScroll) scrollTo(0, 0);
+}
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+document.querySelector('.rings').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 $('#prev').addEventListener('click', () => go(shift(cur,-1)));
 $('#next').addEventListener('click', () => go(shift(cur,1)));
 $('#now').addEventListener('click', () => { opened = today(); go(opened); });
@@ -1042,7 +1086,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.1';
+const APP_V = '2.2';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1196,6 +1240,7 @@ $('#b-upd').addEventListener('click', async () => {
 });
 
 
+setTab(tab, true);
 build(); run();
 say(keep() ? 'Хранится на этом телефоне' : 'Не сохранено');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
