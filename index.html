@@ -26,8 +26,10 @@
 :root{color-scheme:dark;--bg:#050507;--card:#0d0c12;--card2:#12101a;--ink:#fff;--soft:#8f8d99;--line:#23212c;--edge:#4a4658;--li:#d9c4ff;--li2:#a78bfa;--on:#0b0812;--well:#08070c;--glow:#1a1330;--press:#221b36;--bar:rgba(8,7,12,.94);--rgb:217,196,255;--bad:#ff8f8f;--warn-bg:#2a1113;--warn-line:#7a2e2e;--warn-ink:#ffb4b4}
 :root[data-theme=light]{color-scheme:light;--bg:#f5f2fb;--card:#fff;--card2:#fff;--ink:#15111f;--soft:#6a6680;--line:#e3dcf1;--edge:#c4bbd9;--li:#6a3fd0;--li2:#8b62e8;--on:#fff;--well:#f3effa;--glow:#e2d6ff;--press:#ece4ff;--bar:rgba(255,255,255,.94);--rgb:106,63,208;--bad:#b3261e;--warn-bg:#fdecec;--warn-line:#e7b0b0;--warn-ink:#8c1d18}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Golos Text",system-ui,sans-serif;-webkit-text-size-adjust:100%;position:fixed;top:0;left:0;right:0;height:100vh;height:var(--h,100vh);overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:none}
-html{height:100%;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Golos Text",system-ui,sans-serif;-webkit-text-size-adjust:100%;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:none}
+html{height:100vh;height:100dvh;overscroll-behavior:none}
+/* iPhone, запуск с экрана «Домой»: пока страница короче экрана, система отдаёт окно меньше экрана на высоту «чёлки» (WebKit 301108). Корень в 100vh возвращает полный экран. */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 /* середина — единственное, что прокручивается; шапка, таймер и вкладки стоят в потоке и не двигаются */
 #sc{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px max(14px,env(safe-area-inset-left)) 20px}
 h1,h2,.u{font-family:"Unbounded","Arial Black",sans-serif;text-transform:uppercase;margin:0}
@@ -627,14 +629,6 @@ const plain = (part, items, m, gi) => '<ul>' + items.map(it => item(part, it, m)
    чтобы она осталась под пальцем, даже если выше что-то свернулось или раскрылось. */
 let hold = null;
 const SC = document.getElementById('sc');
-// iPhone, запуск с экрана «Домой»: система сообщает высоту окна меньше экрана на размер верхней «чёлки»,
-// из-за этого под вкладками остаётся пустая полоса. Берём настоящую высоту экрана.
-const fit = () => {
-  let h = innerHeight;
-  if (navigator.standalone === true) { const full = matchMedia('(orientation:portrait)').matches ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width); if (full > h && full - h < 130) h = full; }
-  document.documentElement.style.setProperty('--h', h + 'px');
-};
-fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300)); addEventListener('pageshow', fit);
 function grab(el) {
   const d = el.dataset, li = el.closest('li');
   const id = li ? '#' + CSS.escape(li.id) + ' ' : '';
@@ -1201,7 +1195,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.4.2';
+const APP_V = '2.4.3';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
