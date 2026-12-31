@@ -1267,7 +1267,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.6';
+const APP_V = '2.7';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1400,29 +1400,77 @@ $('#n-ok').addEventListener('click', () => {
   if (id) { if (!copy) editing = true; mark({w: id, rest: false}); }
 });
 
-/* выгрузка всей истории таблицей */
-function table() {
-  const rows = [['Дата','Раздел','Название','Подход','Повторы','Вес, кг','Значение']];
-  for (const d of Object.keys(S.days).sort()) {
-    const P = progOf(d), m = eff(S.days[d], P, d);
-    if (!m.rest) for (const it of workout(m, P).groups.flatMap(g => g.items)) {
+/* выгрузка всей истории: книга Excel/Numbers из четырёх листов. Собирается прямо в телефоне, без сторонних библиотек */
+function book() {
+  const days = Object.keys(S.days).sort().filter(d => Object.keys(S.days[d]).some(k => k !== 'p'));
+  const D = d => ({d}), rowsDay = [], rowsSet = [], ex = new Map(), best = {};
+  let wn = 0, durSum = 0, durN = 0;
+  for (const d of days) {
+    const P = progOf(d), m = eff(S.days[d], P, d), w = workout(m, P), g = m.rest ? [] : w.groups.flatMap(x => x.items), q = dayFrac(d);
+    const cnt = list => { const r = must(list); return r.length ? r.filter(it => isOn(it, m)).length + ' из ' + r.length : ''; };
+    const dur = m.t1 > m.t0 ? Math.round((m.t1 - m.t0) / 60000) : '', sl = sleepOf(m), QN = ['', 'полезно', 'так себе', 'вредно'];
+    const meals = P.food.filter(isMeal).filter(it => isOn(it, m) && (m.q || {})[it.id]).map(it => it.t + ': ' + QN[m.q[it.id]]).join('; ');
+    const trained = g.length && frac(g, m) >= .8; if (trained) wn++; if (dur) { durSum += dur; durN++; }
+    rowsDay.push([D(d), WD[wd(d)-1], m.rest ? 'без зала' : w.name, q.f, cnt(g), dur, cnt(P.food), meals, m.sn || '', sl ? Math.floor(sl.len/60) + ' ч' + (sl.len%60 ? ' ' + sl.len%60 + ' мин' : '') : '', sl ? m.sb : '', m.bw || '', active(d) ? 'да' : 'нет', m.note || '']);
+    for (const it of g) {
       const ls = labels(it, m);
-      if (!ls.length) { if (m[it.id]) rows.push([d, 'Зал', it.t, '', '', '', doneText(it, m)]); continue; }
-      ls.forEach((_,i) => { if (m[it.id+'-'+(i+1)]) { const f = fact(it, m, i); rows.push([d, 'Зал', it.t, i+1, f.r || '', f.w ? kg(f.w) : '', '']); } });
+      if (!ls.length) { if (m[it.id]) rowsSet.push([D(d), w.name, it.t, '', '', '', doneText(it, m) || 'сделано']); continue; }
+      let top = null;
+      ls.forEach((_, i) => { if (!m[it.id+'-'+(i+1)]) return; const f = fact(it, m, i);
+        if (!f.u && (!top || f.w > top.w || (f.w === top.w && f.r > top.r))) top = {w: f.w, r: f.r, i};
+        rowsSet.push([D(d), w.name, it.t, i + 1, f.r || '', f.w || '', f.u ? 'разминочный' : '']); });
+      if (!top) continue;
+      const b = best[it.id], pr = b && (top.w > b.w || (top.w === b.w && top.r > b.r));
+      if (pr) { const r = rowsSet.slice().reverse().find(x => x[0].d === d && x[2] === it.t && x[3] === top.i + 1); if (r) r[6] = 'личный рекорд'; }
+      if (!b || pr) best[it.id] = top;
+      const e = ex.get(it.id) || {t: it.t, n: 0, first: top}; e.t = it.t; e.n++; e.last = top; e.d = d; e.best = best[it.id]; ex.set(it.id, e);
     }
-    for (const [name, list] of [['Питание', P.food], ['День', P.day]]) for (const it of list) if (isOn(it, m)) rows.push([d, name, it.t, '', '', '', 'сделано']);
-    if (m.t1 > m.t0) rows.push([d, 'Время', 'Тренировка, мин', '', '', '', Math.round((m.t1 - m.t0) / 60000)]);
-    if (m.sn) rows.push([d, 'Замер', 'Шаги', '', '', '', m.sn]);
-    if (m.bw) rows.push([d, 'Замер', 'Вес тела, кг', '', '', '', kg(m.bw)]);
-    if (sleepOf(m)) rows.push([d, 'Замер', 'Сон, мин (лёг ' + m.sb + ', встал ' + m.su + ')', '', '', '', sleepOf(m).len]);
-    if (m.note) rows.push([d, 'Заметка', m.note, '', '', '', '']);
   }
-  return '\ufeff' + rows.map(r => r.map(c => { const t = String(c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';')).join('\r\n');
+  const res = x => (x.w ? kg(x.w) + ' кг × ' : '') + x.r, bw = days.filter(d => S.days[d].bw).map(d => S.days[d].bw), sn = days.filter(d => S.days[d].sn).map(d => S.days[d].sn);
+  const info = [['Период', days.length ? parse(days[0]).toLocaleDateString('ru-RU') + ' – ' + parse(days[days.length-1]).toLocaleDateString('ru-RU') : 'нет записей'], ['Дней с отметками', days.length], ['Тренировок', wn], ['Средняя тренировка, мин', durN ? Math.round(durSum / durN) : ''], ['Серия сейчас, дней', streak()],
+    ['Дней, засчитанных в серию', days.filter(active).length], ['Шаги в среднем', sn.length ? Math.round(sn.reduce((a, b) => a + b, 0) / sn.length) : ''], ['Вес тела: первая запись, кг', bw.length ? bw[0] : ''], ['Вес тела: последняя запись, кг', bw.length ? bw[bw.length-1] : ''], ['Изменение веса, кг', bw.length > 1 ? Math.round((bw[bw.length-1] - bw[0]) * 10) / 10 : ''], ['Выгружено', D(today())]];
+  return [
+    {name: 'Сводка', cols: [['Показатель', 34], ['Значение', 26]], rows: info},
+    {name: 'Дни', cols: [['Дата', 12, 2], ['День', 7], ['Тренировка', 14], ['Выполнено', 12, 3], ['Зал', 10], ['Время, мин', 12], ['Питание', 10], ['Оценки еды', 34, 5], ['Шаги', 9], ['Сон', 13], ['Лёг', 7], ['Вес, кг', 9, 4], ['В серии', 9], ['Заметка', 40, 5]], rows: rowsDay.reverse()},
+    {name: 'Упражнения', cols: [['Упражнение', 40, 5], ['Тренировок', 12], ['Первый результат', 18], ['Последний результат', 20], ['Лучший результат', 18], ['Последний раз', 14, 2]], rows: [...ex.values()].map(e => [e.t, e.n, res(e.first), res(e.last), res(e.best), D(e.d)])},
+    {name: 'Подходы', cols: [['Дата', 12, 2], ['Тренировка', 14], ['Упражнение', 40, 5], ['Подход', 9], ['Повторы', 10], ['Вес, кг', 9, 4], ['Отметка', 18]], rows: rowsSet.sort((a, b) => a[0].d < b[0].d ? 1 : a[0].d > b[0].d ? -1 : 0)}
+  ];
+}
+function xlsx(sheets) {
+  const X = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''), col = i => String.fromCharCode(65 + i);
+  const strs = [], idx = new Map(), si = t => { t = String(t); if (!idx.has(t)) { idx.set(t, strs.length); strs.push(t); } return idx.get(t); };
+  const serial = d => { const [y, m, n] = d.split('-').map(Number); return Date.UTC(y, m - 1, n) / 864e5 + 25569; };
+  const cell = (v, r, st) => v === '' || v == null ? '' : v && v.d ? `<c r="${r}" s="2"><v>${serial(v.d)}</v></c>` : typeof v === 'number' ? `<c r="${r}"${st ? ` s="${st}"` : ''}><v>${v}</v></c>` : `<c r="${r}" t="s"${st === 5 ? ' s="5"' : ''}><v>${si(v)}</v></c>`;
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const files = sheets.map((sh, n) => { const last = col(sh.cols.length - 1), end = sh.rows.length + 1;
+    return ['xl/worksheets/sheet' + (n + 1) + '.xml', H + `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"${n ? '' : ' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${sh.cols.map((c, i) => `<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols><sheetData>` +
+      `<row r="1" ht="24" customHeight="1">${sh.cols.map((c, i) => `<c r="${col(i)}1" t="s" s="1"><v>${si(c[0])}</v></c>`).join('')}</row>` +
+      sh.rows.map((row, r) => `<row r="${r+2}">${row.map((v, i) => cell(v, col(i) + (r + 2), i === 0 && n === 0 ? 0 : sh.cols[i][2] || 0)).join('')}</row>`).join('') +
+      `</sheetData>${n && sh.rows.length ? `<autoFilter ref="A1:${last}${end}"/>` : ''}</worksheet>`]; });
+  files.push(['xl/sharedStrings.xml', H + `<sst ${NS} count="${strs.length}" uniqueCount="${strs.length}">${strs.map(t => `<si><t xml:space="preserve">${X(t)}</t></si>`).join('')}</sst>`]);
+  files.push(['xl/styles.xml', H + `<styleSheet ${NS}><numFmts count="2"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/><numFmt numFmtId="165" formatCode="0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF6A3FD0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">` +
+    `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf><xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>`]);
+  files.push(['xl/workbook.xml', H + `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((sh, n) => `<sheet name="${X(sh.name)}" sheetId="${n+1}" r:id="rId${n+1}"/>`).join('')}</sheets></workbook>`]);
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', k = sheets.length;
+  files.push(['xl/_rels/workbook.xml.rels', H + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, n) => `<Relationship Id="rId${n+1}" Type="${REL}/worksheet" Target="worksheets/sheet${n+1}.xml"/>`).join('')}<Relationship Id="rId${k+1}" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId${k+2}" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`]);
+  files.push(['_rels/.rels', H + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
+  const CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  files.unshift(['[Content_Types].xml', H + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/>${sheets.map((_, n) => `<Override PartName="/xl/worksheets/sheet${n+1}.xml" ContentType="${CT}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${CT}sharedStrings+xml"/></Types>`]);
+  /* архив без сжатия */
+  const T = new Uint32Array(256).map((_, n) => { let c = n; for (let i = 0; i < 8; i++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = u => { let c = -1; for (const b of u) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  const rec = (sig, extra, name, u, c) => { const b = new Uint8Array(extra + name.length), v = new DataView(b.buffer); v.setUint32(0, sig, true); let p = 4; if (extra === 46) { v.setUint16(p, 20, true); p += 2; }
+    v.setUint16(p, 20, true); v.setUint16(p + 2, 0x800, true); v.setUint16(p + 4, 0, true); v.setUint16(p + 6, 0, true); v.setUint16(p + 8, 0x21, true); v.setUint32(p + 10, c, true); v.setUint32(p + 14, u.length, true); v.setUint32(p + 18, u.length, true); v.setUint16(p + 22, name.length, true);
+    if (extra === 46) v.setUint32(42, off, true); b.set(name, extra); return b; };
+  for (const [n, text] of files) { const name = enc.encode(n), u = enc.encode(text), c = crc(u), lh = rec(0x04034b50, 30, name, u, c); dir.push(rec(0x02014b50, 46, name, u, c)); parts.push(lh, u); off += lh.length + u.length; }
+  const dl = dir.reduce((a, b) => a + b.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer); ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, dl, true); ev.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, end], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 $('#b-csv').addEventListener('click', async () => {
-  const name = 'health-history-' + today() + '.csv', text = table();
-  try { const file = new File([text], name, {type:'text/csv'}); if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return say('Таблица передана'); } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/csv'})); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  const name = 'Health ' + today() + '.xlsx', blob = xlsx(book());
+  try { const file = new File([blob], name, {type: blob.type}); if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return say('Таблица передана'); } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   say('Таблица сохранена в загрузки');
 });
 
