@@ -144,6 +144,8 @@ li:last-child{border:0}
 .step>span{color:var(--soft);flex:1 0 100%}
 .step div{display:flex;align-items:center;gap:4px}
 .step div button{width:38px;height:38px;min-height:38px;border:1px solid var(--edge);border-radius:10px;font-size:18px}
+.step .wt button{width:44px;font-size:12px;font-weight:600}
+.step .wt b{min-width:40px}
 .step b{min-width:36px;text-align:center;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
 .step i{font-style:normal;color:var(--soft);font-size:12px;margin-left:2px}
 .step .off{margin-left:auto;min-height:38px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
@@ -183,6 +185,9 @@ li:last-child{border:0}
 .cal:disabled{opacity:.3}
 #rep textarea{font-size:14px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pm{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
+.pm button{height:44px;border:1px solid var(--edge);border-radius:10px;font-size:18px}
+.pm input{text-align:center;padding:10px 4px}
 .two[hidden],#r-share[hidden]{display:none}
 dialog .stat b{font-size:20px}
 .cap{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin:0 0 12px}
@@ -249,7 +254,7 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 inherit;font-family:inher
   <label for="e-t">Название</label><input id="e-t" maxlength="80">
   <label for="e-d">Описание: повторы, вес</label><textarea id="e-d" rows="3" maxlength="240"></textarea>
   <label for="e-s" id="e-sl">Подходы: число или веса через запятую</label><input id="e-s" maxlength="80" placeholder="4 или 30 кг, 35 кг">
-  <div class="two" id="e-two"><div><label for="e-r">Повторов в подходе</label><input id="e-r" inputmode="numeric" maxlength="3"></div><div><label for="e-kg">Вес, кг</label><input id="e-kg" inputmode="decimal" maxlength="6"></div></div>
+  <div class="two" id="e-two"><div><label for="e-r">Повторов в подходе</label><div class="pm"><button type="button" data-pm="e-r:-1" aria-label="Меньше повторов">−</button><input id="e-r" inputmode="numeric" maxlength="3"><button type="button" data-pm="e-r:1" aria-label="Больше повторов">+</button></div></div><div><label for="e-kg">Вес, кг (шаг 0,5)</label><div class="pm"><button type="button" data-pm="e-kg:-0.5" aria-label="Вес минус 0,5">−</button><input id="e-kg" inputmode="decimal" maxlength="6"><button type="button" data-pm="e-kg:0.5" aria-label="Вес плюс 0,5">+</button></div></div></div>
   <div class="acts"><button id="e-del">Удалить</button><button id="e-no">Отмена</button><button id="e-ok">Сохранить</button></div>
 </dialog>
 <dialog id="rep" aria-labelledby="r-h">
@@ -447,7 +452,7 @@ function item(part, it, m, force) {
     if (selId === it.id && m[it.id+'-'+(selI+1)]) {
       const f = fact(it, m, selI);
       h += `<div class="step"><span>Подход ${selI+1}</span><div><button data-f="r-" aria-label="Меньше повторов">−</button><b>${f.r}</b><button data-f="r+" aria-label="Больше повторов">+</button><i>повт.</i></div>` +
-        `<div><button data-f="w-" aria-label="Меньше вес">−</button><b>${kg(f.w)}</b><button data-f="w+" aria-label="Больше вес">+</button><i>кг</i></div><button class="off" data-f="off">Снять</button></div>`;
+        `<div class="wt"><button data-f="w-2.5" aria-label="Вес минус 2,5">−2,5</button><button data-f="w-0.5" aria-label="Вес минус 0,5">−0,5</button><b>${kg(f.w)}</b><button data-f="w+0.5" aria-label="Вес плюс 0,5">+0,5</button><button data-f="w+2.5" aria-label="Вес плюс 2,5">+2,5</button><i>кг</i></div><button class="off" data-f="off">Снять</button></div>`;
     }
   }
   return h + `<button class="ed" data-e="${id}">Изменить</button></li>`;
@@ -658,7 +663,7 @@ $('#main').addEventListener('click', e => {
     const k = selId+'-'+(selI+1), f = {...fact(x.it, m, selI)}, fs = {...(m.f||{})};
     if (d.f === 'off') { delete fs[k]; selId = null; return mark({[k]: false, f: fs}); }
     if (d.f[0] === 'r') f.r = Math.max(0, Math.min(999, f.r + (d.f[1] === '+' ? 1 : -1)));
-    else f.w = Math.max(0, Math.min(999, f.w + (d.f[1] === '+' ? 2.5 : -2.5)));
+    else f.w = Math.max(0, Math.min(999, Math.round((f.w + parseFloat(d.f.slice(1))) * 100) / 100));
     fs[k] = f; mark({f: fs});
   } else if (d.x || d.y) {                       /* подход только на этот день */
     const x = of(d.x || d.y); if (!x) return;
@@ -796,6 +801,12 @@ $('#main').addEventListener('click', e => {
   $('#dlg').showModal();
 });
 $('#e-no').addEventListener('click', () => $('#dlg').close());
+$('#dlg').addEventListener('click', e => {
+  const b = e.target.closest('[data-pm]'); if (!b) return;
+  const [id, step] = b.dataset.pm.split(':'), el = document.getElementById(id);
+  const v = Math.max(0, Math.min(999, Math.round((num(el.value) + parseFloat(step)) * 100) / 100));
+  el.value = v ? kg(v) : '';
+});
 /* правка делается на копии, исходная версия остаётся у прошлых дней */
 function change(fn) {
   const P = clone(progOf(cur)), w = workout(marks(), P);
