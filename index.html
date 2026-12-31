@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.9.6';
+const APP_V = '2.9.7';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1608,7 +1608,6 @@ function intro(force) {
   if (!force && (UI.noIntro || locked || (m0.t0 && !m0.t1) || matchMedia('(prefers-reduced-motion:reduce)').matches)) return off();
   root.classList.remove('nointro'); box.style.display = ''; box.style.background = ''; box.style.pointerEvents = '';
   const W = innerWidth, H = innerHeight, B = bell.getBoundingClientRect(), u = Math.min(1.9, B.width / 226), cx = W / 2, fy = Math.round(H * .66);
-  const KIND = +(/^#m([123])$/.exec(location.hash) || [0, 1])[1];   /* облик героя; #m2 и #m3 — только для предпросмотра других вариантов */
   const mk = (tag, at, into) => { const e = document.createElementNS(NSV, tag); for (const k in at) e.setAttribute(k, at[k]); (into || svg).append(e); return e; }, set = (e, at) => { for (const k in at) e.setAttribute(k, at[k]); };
   const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)', dark = UI.light ? '#fff' : '#17112b';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1616,18 +1615,17 @@ function intro(force) {
   const grad = svg.querySelector('#ib'), scene = mk('g', {});
   const glow = mk('ellipse', {cx, cy: fy, rx: W * .46, ry: 34 * u, fill: 'url(#ir)'}, scene), pulse = mk('ellipse', {cx, cy: fy, rx: 60 * u, ry: 9 * u, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, opacity: 0}, scene);
   mk('rect', {x: W * .06, y: fy, width: W * .88, height: 1.5, fill: 'url(#ig)'}, scene);
-  /* герой: мягкое округлое тело с лицом, короткие ноги и гибкие руки без суставов. Приседает — сплющивается, прыгает — вытягивается */
+  /* герой: собранный силач — тело клином, широкие плечи, лицо из двух прищуренных глаз и прямой линии рта, без детских деталей */
   const shadow = mk('ellipse', {cx, cy: fy + 2, fill: 'var(--li2)', opacity: .28}, scene);
   const limbAt = {fill: 'none', stroke: low, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'};
-  const legs = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 10 * u}, scene)), feet = [-1, 1].map(() => mk('ellipse', {fill: 'var(--li)'}, scene));
+  const legs = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 12 * u}, scene)), feet = [-1, 1].map(() => mk('ellipse', {fill: 'var(--li)'}, scene));
   const halo = mk('path', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 14 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .1 : .14}, scene), body = mk('path', {fill: 'url(#ib)'}, scene);
-  const band = KIND === 2 ? mk('path', {fill: 'none', stroke: low, 'stroke-width': 5 * u, 'stroke-linecap': 'round'}, scene) : null;
-  const cheeks = [-1, 1].map(() => mk('ellipse', {fill: low, opacity: .45}, scene)), eyes = [-1, 1].map(() => mk('path', {fill: dark, stroke: dark, 'stroke-width': 2.4 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, scene)), mouth = mk('path', {fill: 'none', stroke: dark, 'stroke-width': 2.4 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, scene);
-  const arms = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 9 * u}, scene));
+  const eyes = [-1, 1].map(() => mk('path', {fill: 'none', stroke: dark, 'stroke-width': 3.4 * u, 'stroke-linecap': 'round'}, scene)), mouth = mk('path', {fill: 'none', stroke: dark, 'stroke-width': 2.2 * u, 'stroke-linecap': 'round'}, scene);
+  const arms = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 11 * u}, scene));
   const trail = [0, 1, 2].map(() => mk('rect', {fill: 'var(--li2)', opacity: 0}));
   const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, sparks = Array.from({length: 12}, () => mk('circle', {fill: top, opacity: 0}));
   const rings = [0, 1, 2].map(() => mk('rect', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 2, opacity: 0}));
-  const bar = mk('g', {}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, bar)), handsG = mk('g', {}), hands = [-1, 1].map(() => mk('circle', {r: 6.4 * u, fill: top, stroke: low, 'stroke-width': 1.4 * u}, handsG));
+  const bar = mk('g', {}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, bar)), handsG = mk('g', {}), hands = [-1, 1].map(() => mk('circle', {r: 7 * u, fill: top, stroke: low, 'stroke-width': 1.4 * u}, handsG));
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k;
   /* гриф: k = 0 — размеры в сцене, k = 1 — точные размеры шапки */
   const barW = k => L(Math.min(190 * u, B.width), B.width, k);
@@ -1636,12 +1634,12 @@ function intro(force) {
     set(bp[4], {x: F(l + w - pw), y: F(y - ph / 2), width: pw, height: ph, rx: pw / 2}); set(bp[3], {x: F(l + w - pw - gap - sw), y: F(y - sh / 2), width: sw, height: sh, rx: sw / 2});
     const rl = l + pw + sw + gap * 2 + k; set(bp[2], {x: F(rl), y: F(y - t / 2), width: F(w - 2 * (rl - l)), height: t, rx: t / 2}); };
   /* размеры тела по облику: ширина плеч, ширина низа, высота */
-  const BW = [0, 58, 66, 70][KIND] * u, BL = [0, 54, 62, 46][KIND] * u, BH = [0, 70, 64, 68][KIND] * u, LEG = 17 * u;
+  const BW = 72 * u, BL = 42 * u, BH = 74 * u, LEG = 24 * u;
   /* геометрия позы: s — присед 0…1, up — отрыв от пола, e — вытянутость (+) или сплющенность (−) */
-  const geo = (s, up, e) => { const sq = 1 - .2 * s + e, h = BH * sq, wk = 1 / Math.sqrt(sq), leg = L(LEG, 6 * u, s), cy = fy - up - leg - h / 2; return {h, wt: BW * wk, wb: BL * wk * (1 + .1 * s), leg, cy, topY: cy - h / 2, botY: cy + h / 2}; };
+  const geo = (s, up, e) => { const sq = 1 - .13 * s + e * .6, h = BH * sq, wk = 1 / Math.sqrt(sq), leg = L(LEG, 8 * u, s), cy = fy - up - leg - h / 2; return {h, wt: BW * wk, wb: BL * wk * (1 + .1 * s), leg, cy, topY: cy - h / 2, botY: cy + h / 2}; };
   const sideOf = (s, up, e) => { const g = geo(s, up, e); return g.cy + g.h * .22; }, hangOf = (s, up, e) => { const g = geo(s, up, e); return Math.min(floorBar, g.cy + g.h * .3); }, topOf = (s, up, e) => geo(s, up, e).topY - 26 * u;
   /* лицо: 0 обычное, 1 зажмурился от усилия, 2 удивлён, 3 доволен; look — куда смотрит (−1 вверх … 1 вниз); blink 0…1 */
-  const pose = (s, up, e, handX, handY, face, look, blink) => { const g = geo(s, up, e), {cy, h, wt, wb, topY, botY} = g, rt = Math.min(wt, h) * .42, rb = Math.min(wb, h) * .36;
+  const pose = (s, up, e, handX, handY, face, look, blink) => { const g = geo(s, up, e), {cy, h, wt, wb, topY, botY} = g, rt = Math.min(wt, h) * .3, rb = Math.min(wb, h) * .3;
     const d = `M${F(cx - wt / 2 + rt)} ${F(topY)}H${F(cx + wt / 2 - rt)}Q${F(cx + wt / 2)} ${F(topY)} ${F(cx + wt / 2)} ${F(topY + rt)}L${F(cx + wb / 2)} ${F(botY - rb)}Q${F(cx + wb / 2)} ${F(botY)} ${F(cx + wb / 2 - rb)} ${F(botY)}H${F(cx - wb / 2 + rb)}Q${F(cx - wb / 2)} ${F(botY)} ${F(cx - wb / 2)} ${F(botY - rb)}L${F(cx - wt / 2)} ${F(topY + rt)}Q${F(cx - wt / 2)} ${F(topY)} ${F(cx - wt / 2 + rt)} ${F(topY)}Z`;
     body.setAttribute('d', d); halo.setAttribute('d', d); set(grad, {y1: F(topY), y2: F(botY + 6 * u)});
     set(shadow, {rx: F((wb * .62 + 10 * u) * (1 - Math.min(.5, up / (40 * u)))), ry: F(4.5 * u * (1 - Math.min(.5, up / (40 * u))))});
@@ -1649,16 +1647,11 @@ function intro(force) {
       legs[i].setAttribute('d', `M${F(hipX)} ${F(botY - 4 * u)}Q${F(footX + sd * 7 * u * s)} ${F((botY + footY) / 2)} ${F(footX)} ${F(footY)}`); set(feet[i], {cx: F(footX + sd * 4 * u), cy: F(footY + .5 * u), rx: F(8.5 * u), ry: F(4.2 * u)});
       const shX = cx + sd * (wt / 2 - 5 * u), shY = cy - h * .14, hx = cx + sd * handX, dx = hx - shX, dy = handY - shY, bend = Math.max(0, 1 - Math.hypot(dx, dy) / (44 * u));
       arms[i].setAttribute('d', `M${F(shX)} ${F(shY)}Q${F((shX + hx) / 2 + sd * (10 + 16 * bend) * u)} ${F((shY + handY) / 2 + (dy < 0 ? -4 : 6) * u * (1 + bend))} ${F(hx)} ${F(handY)}`); set(hands[i], {cx: F(hx), cy: F(handY)});
-      /* глаза и щёки */
-      const ex = cx + sd * wt * .17, ey = cy - h * .16 + look * 2.4 * u, r = 3.3 * u;
-      eyes[i].setAttribute('d', face === 1 ? `M${F(ex - sd * r)} ${F(ey - r * .9)}L${F(ex + sd * r * .7)} ${F(ey)}L${F(ex - sd * r)} ${F(ey + r * .9)}` : face === 3 ? `M${F(ex - r * 1.1)} ${F(ey + r * .5)}Q${F(ex)} ${F(ey - r * 1.4)} ${F(ex + r * 1.1)} ${F(ey + r * .5)}`
-        : `M${F(ex - r * .78)} ${F(ey)}a${F(r * .78)} ${F(r * (face === 2 ? 1.25 : 1) * (1 - .9 * blink))} 0 1 0 ${F(r * 1.56)} 0a${F(r * .78)} ${F(r * (face === 2 ? 1.25 : 1) * (1 - .9 * blink))} 0 1 0 ${F(-r * 1.56)} 0Z`);
-      eyes[i].setAttribute('fill', face === 1 || face === 3 ? 'none' : dark);
-      set(cheeks[i], {cx: F(cx + sd * wt * .31), cy: F(cy - h * .03), rx: F(4.6 * u), ry: F(3 * u)}); });
-    const my = cy + h * .02 + look * 1.5 * u, mw = 5.5 * u;
-    mouth.setAttribute('d', face === 1 ? `M${F(cx - mw)} ${F(my + 1.5 * u)}Q${F(cx)} ${F(my - 2.5 * u)} ${F(cx + mw)} ${F(my + 1.5 * u)}` : face === 2 ? `M${F(cx - 3 * u)} ${F(my + 1 * u)}a${F(3 * u)} ${F(3.6 * u)} 0 1 0 ${F(6 * u)} 0a${F(3 * u)} ${F(3.6 * u)} 0 1 0 ${F(-6 * u)} 0Z` : face === 3 ? `M${F(cx - mw * 1.2)} ${F(my - 1 * u)}Q${F(cx)} ${F(my + 6.5 * u)} ${F(cx + mw * 1.2)} ${F(my - 1 * u)}` : `M${F(cx - mw * .8)} ${F(my)}Q${F(cx)} ${F(my + 3 * u)} ${F(cx + mw * .8)} ${F(my)}`);
-    mouth.setAttribute('fill', face === 2 ? dark : 'none');
-    if (band) band.setAttribute('d', `M${F(cx - wt / 2 + 1.5 * u)} ${F(topY + h * .17)}Q${F(cx)} ${F(topY + h * .1)} ${F(cx + wt / 2 - 1.5 * u)} ${F(topY + h * .17)}m${F(-1 * u)} 0l${F(8 * u)} ${F(-5 * u)}m${F(-8 * u)} ${F(5 * u)}l${F(9 * u)} ${F(4 * u)}`); };
+      /* глаза: короткие наклонные штрихи, взгляд исподлобья. face: 0 собран, 1 усилие (сильнее прищур), 2 рывок (глаза шире), 3 спокоен */
+      const ex = cx + sd * wt * .15, ey = cy - h * .2 + look * 2 * u, w2 = (face === 1 ? 3.4 : 4.2) * u, tilt = [1.5, 3.2, .4, 0][face] * u, open = face === 2 ? 1.6 * u : 0;
+      eyes[i].setAttribute('d', `M${F(ex - sd * w2)} ${F(ey + tilt)}L${F(ex + sd * w2)} ${F(ey - tilt)}` + (open ? `M${F(ex - sd * w2 * .2)} ${F(ey + open)}h.01` : '')); });
+    const my = cy - h * .02 + look * 1.2 * u, mw = [4.5, 6.5, 3, 5][face] * u;
+    mouth.setAttribute('d', face === 3 ? `M${F(cx - mw)} ${F(my)}Q${F(cx + mw * .3)} ${F(my + 1.6 * u)} ${F(cx + mw)} ${F(my - 1.2 * u)}` : `M${F(cx - mw)} ${F(my)}H${F(cx + mw)}`); };
   const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), inn = t => t * t, seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * q);
   /* в сцене гриф соразмерен герою, в полёте плавно приходит ровно к размеру шапки: без переворотов, не крупнее и не выше своего места */
   const floorBar = fy - 17 * u, tx = B.left + B.width / 2, ty = B.top + 16, GX = BW / 2 + 9 * u, RX = BW / 2 + 4 * u, JUMP = 15 * u;
@@ -1672,11 +1665,11 @@ function intro(force) {
   box.addEventListener('pointerdown', finish);
   const hist = [];
   const frame = now => { if (done) return; if (!t0) t0 = now; const t = now - t0;
-    let s = 0, up = 0, e = 0, barX = cx, barY = floorBar, hx = RX, hy, k = 0, face = 0, look = .5, blink = bump(seg(t, 150, 290));
+    let s = 0, up = 0, e = 0, barX = cx, barY = floorBar, hx = RX, hy, k = 0, face = 0, look = .5, blink = 0;
     if (t < T.in) { e = .012 * Math.sin(t / 110); hy = sideOf(0, 0, e); }                                                         /* стоит, моргает, смотрит на гриф */
     else if (t < T.grab) { const q = seg(t, T.in, T.grab); s = io(q); hy = Math.min(floorBar, L(sideOf(s, 0, 0), floorBar, out(seg(q, 0, .85)))); hx = L(RX, GX, io(q)); look = 1; }   /* сел и взялся */
     else if (t < T.up1) { const q = seg(t, T.grab, T.up1); s = 1 - io(q); hx = GX; barY = hangOf(s, 0, 0); hy = barY; face = q < .8 ? 1 : 0; look = 0; }       /* первый подъём целиком, жмурится */
-    else if (t < T.coil) { const q = seg(t, T.up1 + 60, T.d2); s = io(q); e = -.05 * seg(t, T.d2, T.coil); hx = GX; barY = hangOf(s, 0, e); hy = barY; look = .3; blink = bump(seg(t, T.up1 + 20, T.up1 + 150)); }   /* второй присед и пружина */
+    else if (t < T.coil) { const q = seg(t, T.up1 + 60, T.d2); s = io(q); e = -.05 * seg(t, T.d2, T.coil); hx = GX; barY = hangOf(s, 0, e); hy = barY; look = .3; }   /* второй присед и пружина */
     else if (t < T.drive) { const q = seg(t, T.coil, T.drive); s = 1 - out(q); up = JUMP * inn(seg(q, .45, 1)); e = .16 * bump(seg(q, .1, 1.25)); hx = GX; face = 2; look = -1;      /* взрыв: вытянулся, оторвался от пола, выбросил гриф */
       barY = L(hangOf(s, up, e), topOf(s, up, e), inn(seg(q, .3, 1))); hy = barY; }
     else { const q = seg(t, T.drive, T.fly), a = seg(t, T.drive, T.drive + 260), from = topOf(0, JUMP, .16 * bump(1 / 1.25));
