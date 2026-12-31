@@ -50,10 +50,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-he
 @keyframes born{from{transform:scaleX(0);opacity:0}}
 @keyframes bornp{from{transform:translateY(6px);opacity:0}}
 @keyframes bornl{from{transform:scaleY(0)}}
-.bell.born .z i{transform-origin:left center;animation:born .55s cubic-bezier(.2,.9,.3,1) both}
+.bell.born .z>i{transform-origin:left center;animation:born .55s cubic-bezier(.2,.9,.3,1) both}
 .bell.born .z p{animation:bornp .4s ease-out both}
 .bell.born .pl{animation:bornl .35s cubic-bezier(.2,1.4,.4,1) both}
-.bell.born .z:nth-child(2) i{animation-delay:.12s} .bell.born .z:nth-child(3) i{animation-delay:.24s}
+.bell.born .z:nth-child(2)>i{animation-delay:.12s} .bell.born .z:nth-child(3)>i{animation-delay:.24s}
 .bell.born .z:nth-child(1) p{animation-delay:.2s} .bell.born .z:nth-child(2) p{animation-delay:.32s} .bell.born .z:nth-child(3) p{animation-delay:.44s}
 </style>
 <div class="wrap">
@@ -149,8 +149,8 @@ li:last-child{border:0}
 .bell .rod{flex:1;min-width:0;display:flex;gap:5px;margin:0 4px}
 .bell .z{min-width:0;padding-top:12px;cursor:pointer}
 .bell .z[hidden]{display:none}
-.bell .z i{display:block;height:9px;border-radius:5px;background:var(--line);overflow:hidden}
-.bell .z i b{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--li2),var(--li));transition:width .5s ease-out}
+.bell .z>i{display:block;height:9px;border-radius:5px;background:var(--line);overflow:hidden}
+.bell .z>i>b{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--li2),var(--li));transition:width .5s ease-out}
 .bell .z p{margin:9px 0 0;font-size:12px;line-height:1.2;color:var(--soft);white-space:nowrap}
 .bell .z p b{margin-left:4px;font-size:13px;font-weight:600;color:var(--ink)}
 .bell .z.full p b{color:var(--li)}
@@ -193,7 +193,7 @@ dialog[open]{animation:up .22s ease-out}
 /* единый отклик на нажатие; возврат мгновенный, чтобы расчёт положения кнопки не сбивался */
 button:active:not(:disabled),.acts2>label:active{transform:scale(.97);transition:transform .08s ease-out}
 /* цифры одинаковой ширины там, где число меняется на глазах */
-.dg{display:inline-block;width:.64em;text-align:center;font-style:normal}
+span.dg{display:inline-block;width:.64em;height:auto;margin:0;padding:0;background:none;border-radius:0;overflow:visible;text-align:center;font:inherit;color:inherit}
 .stat b,#hm-now .t,.sess b,#t-left{font-variant-numeric:tabular-nums}
 /* заголовки без повисших слов, абзацы без коротких хвостов */
 h2,h3,#hm-now .t,dialog h2{text-wrap:balance} p,.note,li span{text-wrap:pretty}
@@ -484,7 +484,7 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 "Golos Text",system-ui,sa
 <script>
 {
 const $ = s => document.querySelector(s);
-const dg = t => String(t).replace(/\d/g, d => `<i class="dg">${d}</i>`);      /* каждая цифра в ячейке одной ширины */
+const dg = t => String(t).replace(/\d/g, d => `<span class="dg">${d}</span>`);      /* каждая цифра в ячейке одной ширины */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N = n => Array.from({length:n}, (_,i) => String(i+1));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -816,7 +816,7 @@ function build() {
   const prNow = new Set(); document.querySelectorAll('.chip.pr').forEach(c => { const k = c.dataset.i + '-' + c.dataset.k; prNow.add(k); if (!first && !prSeen.has(k)) c.classList.add('burst'); });
   prSeen = prNow;
   /* при открытии гриф заполняется от нуля */
-  if (first) { first = false; const fg = [...document.querySelectorAll('.bell .z i b')], to = fg.map(c => c.style.width); fg.forEach(c => { c.style.transition = 'none'; c.style.width = '0'; }); requestAnimationFrame(() => requestAnimationFrame(() => fg.forEach((c, i) => { c.style.transition = ''; c.style.width = to[i]; }))); }
+  if (first) { first = false; const fg = [...document.querySelectorAll('.bell .z>i>b')], to = fg.map(c => c.style.width); fg.forEach(c => { c.style.transition = 'none'; c.style.width = '0'; }); requestAnimationFrame(() => requestAnimationFrame(() => fg.forEach((c, i) => { c.style.transition = ''; c.style.width = to[i]; }))); }
   /* анимация включается после подкрутки, иначе её начальный масштаб сбивает расчёт положения */
   if (popKey) { const i = popKey.lastIndexOf('-'), el = document.querySelector('#' + CSS.escape('li-' + popKey.slice(0, i)) + ` .chip[data-k="${popKey.slice(i + 1) - 1}"]`); if (el) el.classList.add('pop'); }
   popKey = null;
@@ -1364,7 +1364,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.17';
+const APP_V = '2.17.1';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1800,7 +1800,7 @@ function intro(force) {
   /* раскадровка, мс: сидит в приседе с грифом на груди — первый подъём — замок — второй присед — пружина — подъём с выбросом — полёт — в шапке */
   const T = {in: 520, up1: 1380, lock: 1600, d2: 2480, coil: 2620, drive: 3060, fly: 3860, end: 4510};
   let t0 = 0, raf = 0, landed = false, done = false;
-  const fills = [...bell.querySelectorAll('.z i b')];
+  const fills = [...bell.querySelectorAll('.z>i>b')];
   const land = () => { if (landed) return; landed = true; bell.classList.remove('born'); void bell.offsetWidth; bell.classList.add('born');
     fills.forEach(b => { b.style.transition = 'none'; b.style.width = '0'; }); setTimeout(() => { fills.forEach(b => { b.style.transition = ''; }); build(); }, 450); setTimeout(() => bell.classList.remove('born'), 1600); };
   const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); land(); box.removeEventListener('pointerdown', finish); off(); };
