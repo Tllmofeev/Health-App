@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.14.2';
+const APP_V = '2.15';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1621,7 +1621,7 @@ function intro(force) {
   /* пространство сцены: круг с метками на полу и пылинки на разной глубине. Они стоят на месте, а камера обходит — так читается именно облёт, а не поворот фигуры */
   const ringF = mk('path', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: .16}, scene), ringN = mk('path', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, 'stroke-linecap': 'round', opacity: .42}, scene), ringC = mk('ellipse', {cx, cy: fy, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1, opacity: .14}, scene);
   const envB = mk('g', {}, scene);
-  const NP = 20, halo = mk('g', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 9 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .1 : .13}, scene), fig = mk('g', {fill: 'url(#ib)'}, scene), layers = [halo, fig].map(g => Array.from({length: NP}, () => mk('path', {}, g)));
+  const NP = 30, halo = mk('g', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 7 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .08 : .09}, scene), fig = mk('g', {fill: 'url(#ib)'}, scene), layers = [halo, fig].map(g => Array.from({length: NP}, () => mk('path', {}, g)));
   const trail = [0, 1, 2].map(() => mk('rect', {fill: 'var(--li2)', opacity: 0}));
   const rnd = (i, k) => { const q = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return q - Math.floor(q); }, sparks = Array.from({length: 12}, () => mk('circle', {fill: top, opacity: 0})), dust = Array.from({length: 10}, () => mk('circle', {fill: 'var(--li2)', opacity: 0}, scene));
   const rings = [0, 1, 2].map(() => mk('rect', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 2, opacity: 0}));
@@ -1659,24 +1659,37 @@ function intro(force) {
   const SHIN = 40, THIGH = 44, SPINE = 56, UP = 30, FORE = 27, GX = 27;
   /* поза: s — глубина приседа 0…1, lean — наклон корпуса вперёд в градусах, lift — подъём на носки, hands — точки кистей в пространстве */
   const body = (s, lean, lift, shrug = 0) => { const J = {s, lift, legs: [], sh: []};
-    for (const sd of [-1, 1]) { const ank = [sd * 9.5, 8 + lift, 0], a = 30 * s * D, o = 10 * s * D, kn = add(ank, nrm([sd * Math.sin(o), Math.cos(a), Math.sin(a)]), SHIN), bq = -76 * s * D, hip = add(kn, nrm([-sd * Math.sin(o) * .55, Math.cos(bq), Math.sin(bq)]), THIGH); J.legs.push({sd, ank, kn, hip}); }
+    for (const sd of [-1, 1]) { const ank = [sd * 8.8, 8 + lift, 0], a = 30 * s * D, o = 10 * s * D, kn = add(ank, nrm([sd * Math.sin(o), Math.cos(a), Math.sin(a)]), SHIN), bq = -76 * s * D, hip = add(kn, nrm([-sd * Math.sin(o) * .55, Math.cos(bq), Math.sin(bq)]), THIGH); J.legs.push({sd, ank, kn, hip}); }
     J.hipC = [0, (J.legs[0].hip[1] + J.legs[1].hip[1]) / 2, J.legs[0].hip[2]]; J.up = [0, Math.cos(lean * D), Math.sin(lean * D)]; J.fw = [0, -Math.sin(lean * D), Math.cos(lean * D)];
-    J.neck = add(J.hipC, J.up, SPINE); J.sh = [-1, 1].map(sd => add(add(J.hipC, J.up, SPINE - 9.5 + shrug), [sd * (19 - shrug * .25), 0, 0])); return J; };
+    J.neck = add(J.hipC, J.up, SPINE); J.sh = [-1, 1].map(sd => add(add(J.hipC, J.up, SPINE - 9.5 + shrug), [sd * (20.4 - shrug * .25), 0, 0])); return J; };
+  /* тело как на анатомическом силуэте: у каждой части свой профиль сечений — ширина, глубина и вынос в сторону или вперёд.
+     Отсюда дельты, бицепс, предплечье, широчайшие, талия, бёдра, икры, челюсть; контуры сглажены, суставы закрыты кругами */
+  const tube = S0 => { const n = S0.length, R = [], Lf = [];
+    for (let i = 0; i < n; i++) { const a = S0[Math.max(0, i - 1)].c, b2 = S0[Math.min(n - 1, i + 1)].c, dx = b2[0] - a[0], dy = b2[1] - a[1], l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l, q = S0[i]; R.push([q.c[0] + px * q.hw, q.c[1] + py * q.hw]); Lf.push([q.c[0] - px * q.hw, q.c[1] - py * q.hw]); }
+    const tip = (i, j) => { const a = S0[i].c, b2 = S0[j].c, dx = a[0] - b2[0], dy = a[1] - b2[1], l = Math.hypot(dx, dy) || 1; return [a[0] + dx / l * S0[i].hw * .5, a[1] + dy / l * S0[i].hw * .5]; };
+    const ring = [tip(0, 1), ...R, tip(n - 1, n - 2), ...Lf.reverse()], m = ring.length, mid = (i, j) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
+    let p = `M${F(mid(m - 1, 0)[0])} ${F(mid(m - 1, 0)[1])}`; for (let i = 0; i < m; i++) { const q = mid(i, (i + 1) % m); p += `Q${F(ring[i][0])} ${F(ring[i][1])} ${F(q[0])} ${F(q[1])}`; } return p + 'Z'; };
+  /* сечения вдоль кости A→B: [доля длины, полуширина, полуглубина, вынос в сторону, вынос вперёд] */
+  const secs = (A, Bq, sd, prof, lat = [1, 0, 0], fwd = [0, 0, 1]) => prof.map(q => ({c: P(add(add(add(A, sub(Bq, A), q[0]), lat, (q[3] || 0) * sd), fwd, q[4] || 0)), hw: wide(q[1], q[2]) * u}));
+  const dot = (C, w, d) => { const c = P(C), r = wide(w, d) * u; return `M${F(c[0] - r)} ${F(c[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; };
+  const THI = [[0, 8.8, 9.8, .5], [.22, 9.1, 10.1, .8], [.5, 8.2, 9.2, .6], [.78, 6.7, 7.4, .2], [1, 5.9, 6.5]];
+  const SHN = [[0, 5.9, 6.6], [.14, 5.6, 6.3], [.34, 6.5, 7.8, .6, -1.7], [.6, 4.9, 5.6, .2, -.9], [.86, 3.5, 4], [1, 3.3, 3.8]];
+  const UPA = [[0, 6.7, 7.3, 1], [.2, 6.6, 7.2, .9], [.5, 5.7, 6.5, .3, .5], [.82, 4.7, 5.1], [1, 4.5, 4.8]];
+  const FOA = [[0, 4.5, 4.8], [.2, 5.2, 5, .3], [.55, 4.2, 4], [.88, 3.05, 2.7], [1, 2.9, 2.5]];
+  const HND = [[0, 2.1, 2.9], [.4, 2.3, 4.1], [.8, 2, 3.4], [1, 1.5, 2.2]];
+  const TOR = [[-.15, 6.5, 8.2], [-.05, 14.4, 10.4, 0, -2], [.08, 14.9, 10.6, 0, -2.2], [.22, 13.6, 10, 0, -.6], [.36, 12.9, 9.4], [.5, 15, 11, 0, 1.2], [.66, 18.3, 12.6, 0, 2.2], [.8, 20, 11.6, 0, 1], [.9, 18.2, 9.6], [.97, 11, 7.5], [1.04, 6.4, 6.5]];
+  const HED = [[0, 6, 7, 0, 2], [.14, 7.6, 8.9, 0, 1.4], [.4, 8.9, 10.3, 0, .3], [.66, 9, 10.8, 0, -.5], [.86, 8.5, 10.3, 0, -.5], [.97, 7, 8.6, 0, -.3], [1.02, 5, 6.2]];
   const draw = (J, hands, nod = 0, rk = 0) => { const d = [], {hipC, up, fw} = J;
-    for (const g of J.legs) { const m1 = add(g.kn, sub(g.ank, g.kn), .36);
-      d.push(cap(g.hip, g.kn, 9.6, 6.4), cap(g.kn, m1, 6.4, 6.9), cap(m1, g.ank, 6.9, 3.7), cap([g.ank[0], 3.4 + J.lift * 1.25, -6], [g.ank[0] + g.sd * 1.5, 3, 17], 3.3, 2.9)); }
-    /* торс: сечения от паха до плеч, у каждого своя ширина, глубина и вынос вперёд; контур сглажен */
-    const secs = [[-.12, 11.5, 9, -1], [.02, 16.6, 11.5, -2.5], [.3, 13.4, 9.6, 0], [.62, 18.2, 12.6, 2], [.84, 19.6, 10.5, .5], [.95, 13, 8, 0], [1.0, 7.5, 6.5, 0]].map(q => ({c: P(add(add(hipC, up, SPINE * q[0]), fw, q[3])), hw: wide(q[1], q[2]) * u}));
-    const a2 = P(hipC), b2 = P(add(hipC, up, SPINE)), ax = b2[0] - a2[0], ay = b2[1] - a2[1], al = Math.hypot(ax, ay) || 1, px = -ay / al, py = ax / al;
-    const R = secs.map(q => [q.c[0] + px * q.hw, q.c[1] + py * q.hw]), Lf = secs.map(q => [q.c[0] - px * q.hw, q.c[1] - py * q.hw]).reverse(), ring = [...R, ...Lf], n = ring.length, mid = (i, j) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
-    let tp = `M${F(mid(n - 1, 0)[0])} ${F(mid(n - 1, 0)[1])}`; for (let i = 0; i < n; i++) { const m = mid(i, (i + 1) % n); tp += `Q${F(ring[i][0])} ${F(ring[i][1])} ${F(m[0])} ${F(m[1])}`; } d.push(tp + 'Z');
-    const headC = add(add(add(J.neck, [0, 1, 0], 11 - 2.2 * Math.abs(nod)), up, 5.5), fw, 5 * nod), rot = Math.atan2(ax, -ay) * .55 + nod * .5 * sn;
-    d.push(cap(add(J.neck, up, -3), headC, 6, 5.4), ell(add(headC, fw, 1.5), wide(8.7, 10.6) * u, 11.8 * u, rot));
+    for (const g of J.legs) { const sd = g.sd, heel = [g.ank[0], 3.4 + J.lift * 1.25, -6.5], toe = [g.ank[0] + sd * 1.5, 2.9, 16.5];
+      d.push(tube(secs(g.hip, g.kn, sd, THI)), tube(secs(g.kn, g.ank, sd, SHN)), dot(g.hip, 8.6, 9.6), dot(g.kn, 5.9, 6.6), dot(g.ank, 3.3, 3.8), cap(heel, toe, 3.2, 2.6), dot(add(toe, [0, 0, -3]), 3.9, 2.8)); }
+    d.push(tube(secs(hipC, add(hipC, up, SPINE), 1, TOR, [1, 0, 0], fw)));
+    const hup = nrm(add(add(up, [0, 1, 0], .8), fw, .35 * nod)), hb = add(add(J.neck, up, 1.5), hup, 2.5), ht = add(hb, hup, 23.5);
+    d.push(tube(secs(add(J.neck, up, -4), add(hb, hup, 6), 1, [[0, 6.4, 6.6], [.5, 5.7, 6.2], [1, 5.6, 6.2]])), tube(secs(hb, ht, 1, HED, [1, 0, 0], fw)));
     hands.forEach((hd, i) => { const sd = i ? 1 : -1, S0 = J.sh[i]; let v = sub(hd, S0), dl = len(v); const mx = UP + FORE - .15; if (dl > mx) { hd = add(S0, v, mx / dl); v = sub(hd, S0); dl = mx; }
-      const dir = nrm(v), aa = (UP * UP - FORE * FORE + dl * dl) / (2 * dl), hh = Math.sqrt(Math.max(0, UP * UP - aa * aa)), pref = [sd * L(.7, .45, rk), L(-.25, -1, rk), L(-1, .7, rk)], dot = pref[0] * dir[0] + pref[1] * dir[1] + pref[2] * dir[2], bd = nrm(sub(pref, [dir[0] * dot, dir[1] * dot, dir[2] * dot])), el = add(add(S0, dir, aa), bd, hh);
-      d.push(cap(S0, S0, 6.6, 6.6), cap(S0, el, 6, 4.9), cap(el, hd, 4.9, 3.5), cap(hd, add(hd, nrm(sub(hd, el)), 5), 4, 3.2)); const g = P(hd); set(grips[i], {cx: F(g[0]), cy: F(g[1])}); });
-    for (const Ly of layers) d.forEach((p, i) => Ly[i].setAttribute('d', p));
-    set(grad, {y1: F(P(headC)[1] - 12 * u), y2: fy}); };
+      const dir = nrm(v), aa = (UP * UP - FORE * FORE + dl * dl) / (2 * dl), hh = Math.sqrt(Math.max(0, UP * UP - aa * aa)), pref = [sd * L(.7, .45, rk), L(-.25, -1, rk), L(-1, .7, rk)], dt = pref[0] * dir[0] + pref[1] * dir[1] + pref[2] * dir[2], bd = nrm(sub(pref, [dir[0] * dt, dir[1] * dt, dir[2] * dt])), el = add(add(S0, dir, aa), bd, hh);
+      d.push(tube(secs(S0, el, sd, UPA)), tube(secs(el, hd, sd, FOA)), tube(secs(hd, add(hd, nrm(sub(hd, el)), 10.5), sd, HND)), dot(S0, 6.9, 7.4), dot(el, 4.6, 4.9), dot(hd, 2.9, 2.6)); const g = P(hd); set(grips[i], {cx: F(g[0]), cy: F(g[1])}); });
+    for (const Ly of layers) for (let i = 0; i < NP; i++) Ly[i].setAttribute('d', d[i] || '');
+    set(grad, {y1: F(P(ht)[1]), y2: fy}); };
   /* гриф: стержень вдоль оси x, блины — диски. В профиль блин виден кругом, спереди — узкой пластиной, как в шапке. k = 1 — точные размеры шапки */
   const HL = 96, RB = 18, RS = 12;
   const drawBar = (p, k) => { const c = P(p), x = L(c[0], tx, k), y = c[1];
