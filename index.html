@@ -170,6 +170,7 @@ li:last-child{border:0}
 .sess button[hidden],.adj[hidden]{display:none}
 .adj{flex:1 0 100%;display:flex;align-items:center;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
 .adj span{flex:1;font-size:12px;color:var(--soft)}
+.adj span.set{color:var(--li);font-weight:600;font-size:13px}
 .sess .adj button{width:46px;padding:0;font-variant-numeric:tabular-nums}
 #w-go{background:var(--li);border-color:var(--li);color:var(--on)}
 .sess.run{border-color:var(--li2)}
@@ -207,7 +208,7 @@ dialog .stat b{font-size:20px}
     <div class="chips" id="types" role="group" aria-label="Вид тренировки"></div>
     <div class="tools"><button id="b-focus" aria-pressed="false">По одному упражнению</button><button id="b-rep">Отчёт тренеру</button></div>
     <div class="sess" id="sess"><p><span id="w-lab">Тренировка не начата</span><b id="w-time"></b></p><button id="w-reset" hidden>Сбросить</button><button id="w-go">Начать</button>
-      <div class="adj" id="w-adj" role="group" aria-label="Поправить время тренировки" hidden><span>Поправить время, мин</span><button data-adj="-5" aria-label="Убрать 5 минут">−5</button><button data-adj="-1" aria-label="Убрать 1 минуту">−1</button><button data-adj="1" aria-label="Добавить 1 минуту">+1</button><button data-adj="5" aria-label="Добавить 5 минут">+5</button></div></div>
+      <div class="adj" id="w-adj" role="group" aria-label="Поправить время тренировки" hidden><span id="w-adjt">Поправить время, мин</span><button data-adj="-5" aria-label="Убрать 5 минут">−5</button><button data-adj="-1" aria-label="Убрать 1 минуту">−1</button><button data-adj="1" aria-label="Добавить 1 минуту">+1</button><button data-adj="5" aria-label="Добавить 5 минут">+5</button></div></div>
     <p id="gym-off" hidden>Сегодня без зала. Остаются еда, шаги и сон.</p>
     <div id="gym-list"></div>
   </section>
@@ -445,6 +446,8 @@ function session() {
   $('#w-go').textContent = run ? 'Закончить' : 'Начать';
   $('#w-reset').hidden = !m.t0;
   $('#w-adj').hidden = !m.t0;
+  $('#w-adjt').textContent = m.adj ? `Поправка: ${m.adj > 0 ? '+' : '−'}${Math.abs(m.adj)} мин` : 'Поправить время, мин';
+  $('#w-adjt').classList.toggle('set', !!m.adj);
   if (run && isToday) sessTick = setInterval(() => { const n = marks(); if (running(n)) $('#w-time').textContent = clock(Date.now() - n.t0); }, 1000);
 }
 
@@ -582,7 +585,7 @@ function info() {
 /* ---------- Отчёт тренеру и итог тренировки ---------- */
 function report() {
   const m = marks(), P = progOf(cur), w = workout(m, P), miss = [];
-  const out = ['Отчёт за ' + parse(cur).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) + '.', m.rest ? 'Без зала.' : 'Тренировка «' + w.name + '».' + (m.t0 ? ' Начало ' + hm(m.t0) + (m.t1 ? ', конец ' + hm(m.t1) : ', ещё идёт') + ', время ' + dur(m) + '.' : ''), ''];
+  const out = ['Отчёт за ' + parse(cur).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) + '.', m.rest ? 'Без зала.' : 'Тренировка «' + w.name + '».' + (m.t0 ? ' Начало ' + hm(m.t0) + (m.t1 ? ', конец ' + hm(m.t1) : ', ещё идёт') + ', время ' + dur(m) + (m.adj ? ` (с поправкой ${m.adj > 0 ? '+' : '−'}${Math.abs(m.adj)} мин)` : '') + '.' : ''), ''];
   if (!m.rest) for (const g of w.groups) {
     const rows = [];
     for (const it of g.items) {
@@ -787,9 +790,9 @@ $('#r-pic').addEventListener('click', () => {
 /* поправить время: сдвигается начало тренировки, например если «Начать» нажали позже */
 $('#w-adj').addEventListener('click', e => {
   const b = e.target.closest('[data-adj]'), m = marks(); if (!b || !m.t0) return;
-  const end = m.t1 || Date.now(), t0 = Math.min(end, m.t0 - (+b.dataset.adj) * 60000);
-  if (end - t0 > 12 * 3600000) return;
-  mark({t0});
+  const step = +b.dataset.adj, end = m.t1 || Date.now(), t0 = m.t0 - step * 60000;
+  if (t0 > end || end - t0 > 12 * 3600000) return;      /* не уходим ниже нуля и выше 12 часов */
+  mark({t0, adj: (m.adj | 0) + step || undefined});
 });
 /* начать, закончить, сбросить */
 $('#w-go').addEventListener('click', () => {
@@ -802,7 +805,7 @@ $('#w-reset').addEventListener('click', async () => {
   const m = S.days[cur]; if (!m) return;
   const P = progOf(cur);
   for (const it of P.workouts.flatMap(w => w.groups.flatMap(g => g.items))) { delete m[it.id]; for (const k of Object.keys(m)) if (k.startsWith(it.id + '-')) delete m[k]; }
-  delete m.f; delete m.x; delete m.t0; delete m.t1;
+  delete m.f; delete m.x; delete m.t0; delete m.t1; delete m.adj;
   selId = openId = focusId = null; stop();
   say(keep() ? 'Тренировка сброшена' : 'Не сохранено'); build();
 });
@@ -922,6 +925,7 @@ function check(o) {
       else if (f === 'w') { if (!isId(v)) return 'Некорректный вид тренировки в дне ' + k; }
       else if (f === 'f') { if (!isObj(v) || Object.keys(v).some(q => !isObj(v[q]) || !Number.isInteger(v[q].r) || v[q].r < 0 || v[q].r > 999 || typeof v[q].w !== 'number' || !(v[q].w >= 0 && v[q].w <= 999))) return 'Некорректная запись подходов в дне ' + k; }
       else if (f === 'x') { if (!isObj(v) || Object.keys(v).some(q => !Number.isInteger(v[q]) || v[q] < 0 || v[q] > 12)) return 'Некорректные добавленные подходы в дне ' + k; }
+      else if (f === 'adj') { if (!Number.isInteger(v) || v < -720 || v > 720) return 'Некорректная поправка времени в дне ' + k; }
       else if (f === 't0' || f === 't1') { if (typeof v !== 'number' || !isFinite(v) || v < 0) return 'Некорректное время тренировки в дне ' + k; }
       else if (typeof v !== 'boolean') return 'Некорректная отметка в дне ' + k;
     }
