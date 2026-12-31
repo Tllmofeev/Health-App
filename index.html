@@ -526,7 +526,8 @@ const DEF = {
   ],
   day: [
     {id:'steps', t:'10 000 шагов', d:'Прогулка и дорожка считаются вместе'},
-    {id:'sleep', t:'Сон', d:'8 часов и больше, лечь не позже 00:00'}
+    {id:'sleep', t:'Сон', d:'8 часов и больше, лечь не позже 00:00'},
+    {id:'pool', t:'Бассейн', d:'Удобнее в день отдыха', opt:true}
   ]
 };
 const validItems = a => Array.isArray(a) && a.every(it => it && typeof it.id === 'string' && typeof it.t === 'string' && (it.sets === undefined || Array.isArray(it.sets)));
@@ -1396,7 +1397,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.24';
+const APP_V = '2.25';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -2092,6 +2093,8 @@ function intro(force) {
 }
 
 setTab(tab, true);
+/* разовое добавление «Бассейн, по желанию» в раздел «День» действующей программы — без замены правок Ильи. Если пункт потом удалить, он не вернётся */
+try { if (!localStorage.getItem('zal-mig-pool')) { const P = S.progs[S.cur]; if (P && Array.isArray(P.day) && !P.day.some(x => x.id === 'pool')) { P.day.push({id:'pool', t:'Бассейн', d:'Удобнее в день отдыха', opt:true}); keep(); } localStorage.setItem('zal-mig-pool', '1'); } } catch {}
 build(); run();
 intro();
 say(keep() ? 'Хранится на этом телефоне' : 'Не сохранено');
