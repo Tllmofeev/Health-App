@@ -121,7 +121,9 @@ li:last-child{border:0}
 .rings div{display:flex;align-items:center;gap:8px;cursor:pointer}
 .rings svg{width:38px;height:38px;flex:none;transform:rotate(-90deg)}
 .rings circle{fill:none;stroke-width:4;stroke:var(--line)}
-.rings .fg{stroke:var(--li);stroke-linecap:round;transition:stroke-dasharray .35s}
+.rings .fg{stroke:var(--li);stroke-linecap:round;transition:stroke-dasharray .5s ease-out}
+@keyframes glow{0%,100%{filter:none}40%{filter:drop-shadow(0 0 7px var(--li))}}
+.rings svg.glow{animation:glow 1.2s}
 .rings p{margin:0;line-height:1.2}
 .rings span{display:block;font-size:12px;color:var(--soft)}
 .rings b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
@@ -142,7 +144,16 @@ li:last-child{border:0}
 .setbar span{flex:1}
 .setbar button{min-height:32px;height:32px;padding:0 12px;border:1px dashed var(--edge);border-radius:16px;font-size:12px;color:var(--li)}
 @keyframes pop{0%{transform:scale(.82)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
-.chip.pop{animation:pop .28s}
+@keyframes wave{0%{box-shadow:0 0 0 0 rgba(var(--rgb),.55)}100%{box-shadow:0 0 0 16px rgba(var(--rgb),0)}}
+.chip.pop{animation:pop .28s,wave .5s ease-out}
+@keyframes burst{0%{transform:scale(0) rotate(-90deg)}60%{transform:scale(1.5) rotate(10deg)}100%{transform:scale(1)}}
+.chip.burst::after{animation:burst .45s ease-out}
+@keyframes settle{from{opacity:.25;transform:translateY(5px)}}
+li.moved{animation:settle .22s ease-out}
+@keyframes fade{from{opacity:0}}
+main>section:not([hidden]){animation:fade .15s ease-out}
+@keyframes up{from{opacity:0;transform:translateY(36px)}}
+dialog[open]{animation:up .22s ease-out}
 .last{margin:-4px 0 8px 38px;font-size:12px;color:var(--soft)}
 .step{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px 38px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--well);font-size:13px}
 .step>span{color:var(--soft);flex:1 0 100%}
@@ -278,7 +289,7 @@ dialog .stat b{font-size:20px}
       <p><b id="s-streak">0</b>серия, дней подряд</p>
     </div>
     <div id="cal" role="group" aria-label="Календарь: чем ярче день, тем больше выполнено"></div>
-    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы посмотреть его.</p>
+    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы посмотреть его. День идёт в серию, если выполнено не меньше 80% запланированного: в день тренировки это зал, питание и пункты дня, в день отдыха только питание и пункты дня.</p>
     <div id="daysum"></div>
     <h3>Питание за 7 дней</h3>
     <div id="mealweek" role="img" aria-label="Оценки приёмов пищи за неделю"></div>
@@ -616,7 +627,7 @@ function grab(el) {
   const id = li ? '#' + CSS.escape(li.id) + ' ' : '';
   const sel = d.g ? `.step [data-g="${d.g}"]` : d.q ? id + `[data-q="${d.q}"]` : d.d ? `.cal[data-d="${d.d}"]` : d.t ? id + `[data-t="${d.t}"]` : d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
   if (!sel) return;
-  hold = {sel, alt: [id + '[data-x]', id + '.txt'], top: el.getBoundingClientRect().top};
+  hold = {sel, li: li ? li.id : '', alt: [id + '[data-x]', id + '.txt'], top: el.getBoundingClientRect().top};
   setTimeout(() => { hold = null; }, 0);
 }
 function settle() {
@@ -628,8 +639,10 @@ for (const type of ['click', 'change']) document.getElementById('main').addEvent
   const el = type === 'change' ? e.target : e.target.closest('button');
   if (el && !el.classList.contains('ed') && (type === 'click' || el.type === 'checkbox')) grab(el);
 }, true);
+let first = true, prSeen = new Set();
 function build() {
   bases.clear();
+  const tall = new Map(); document.querySelectorAll('#main li[id]').forEach(li => tall.set(li.id, li.offsetHeight));
   const m = marks(), P = progOf(cur), w = workout(m, P), isToday = cur === today();
   if (!isToday) editing = false;
   const gym = m.rest ? [] : w.groups.flatMap(g => g.items.map(it => ({part:'gym', it, g})));
@@ -682,6 +695,12 @@ function build() {
   const all = shown.filter(x => !x.it.opt).length;
   $('#count').textContent = (all && done === all ? `Всё сделано: ${done} из ${all}` : `Сделано ${done} из ${all}`) + (plus ? ` и ещё ${plus} по желанию` : '');
   settle();
+  /* пункт, который свернулся или раскрылся, мягко проявляется; звезда нового рекорда появляется со всплеском */
+  if (!first) document.querySelectorAll('#main li[id]').forEach(li => { const h = tall.get(li.id); if (h && Math.abs(h - li.offsetHeight) > 24 && !(hold && hold.li === li.id)) li.classList.add('moved'); });
+  const prNow = new Set(); document.querySelectorAll('.chip.pr').forEach(c => { const k = c.dataset.i + '-' + c.dataset.k; prNow.add(k); if (!first && !prSeen.has(k)) c.classList.add('burst'); });
+  prSeen = prNow;
+  /* при открытии кольца заполняются от нуля */
+  if (first) { first = false; const fg = [...document.querySelectorAll('.rings .fg')], to = fg.map(c => c.getAttribute('stroke-dasharray')); fg.forEach(c => c.setAttribute('stroke-dasharray', '0 94.25')); requestAnimationFrame(() => requestAnimationFrame(() => fg.forEach((c, i) => c.setAttribute('stroke-dasharray', to[i])))); }
   /* анимация включается после подкрутки, иначе её начальный масштаб сбивает расчёт положения */
   if (popKey) { const i = popKey.lastIndexOf('-'), el = document.querySelector('#' + CSS.escape('li-' + popKey.slice(0, i)) + ` .chip[data-k="${popKey.slice(i + 1) - 1}"]`); if (el) el.classList.add('pop'); }
   popKey = null;
@@ -689,7 +708,10 @@ function build() {
 }
 const paint = build;
 
-const active = d => { const m = S.days[d]; return !!m && Object.keys(m).some(k => m[k] === true && k !== 'rest'); };
+/* доля выполненного за день: зал (если это не день отдыха), питание и пункты дня; «по желанию» не считаются */
+const dayFrac = d => { const P = progOf(d), m = eff(S.days[d] || {}, P, d), g = m.rest ? [] : workout(m, P).groups.flatMap(x => x.items); return {m, P, g, f: frac([...g, ...P.food, ...P.day], m) || 0}; };
+/* день идёт в серию, если выполнено не меньше 80% запланированного на него */
+const active = d => !!S.days[d] && dayFrac(d).f >= .8;
 function streak() {
   let n = 0, d = today();
   if (!active(d)) d = shift(d, -1);
@@ -698,7 +720,7 @@ function streak() {
 }
 function stats() {
   let gym = 0, food = 0, steps = 0;
-  const fr = d => { const P = progOf(d), m = eff(S.days[d] || {}, P, d), g = m.rest ? [] : workout(m, P).groups.flatMap(x => x.items); return {m, P, g, f: frac([...g, ...P.food, ...P.day], m) || 0}; };
+  const fr = dayFrac;
   for (let n = 6; n >= 0; n--) {
     const {m, P, g} = fr(shift(today(), -n));
     if (g.length && frac(g, m) >= .8) gym++; if (frac(P.food, m) === 1) food++; if (m.steps) steps++;
@@ -761,6 +783,7 @@ function report() {
   return out.join('\n');
 }
 function finish() {
+  const ring = document.querySelector('.rings [data-tab="gym"] svg'); ring.classList.remove('glow'); void ring.getBoundingClientRect(); ring.classList.add('glow');
   $('#f-time').textContent = dur(marks()) || 'не засекалось'; $('#f-streak').textContent = streak();
   $('#fin').showModal();
 }
@@ -1165,7 +1188,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.3.1';
+const APP_V = '2.4';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
