@@ -1375,7 +1375,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.19';
+const APP_V = '2.20';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1779,9 +1779,9 @@ const restScene = (() => {
       <linearGradient id="rl" x1="0" x2="1"><stop offset="0" stop-color="${top}" stop-opacity=".55"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient>
       <linearGradient id="rdl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity=".95"/><stop offset="1" stop-color="var(--li)" stop-opacity=".55"/></linearGradient>
       <radialGradient id="rsp"><stop offset="0" stop-color="${top}" stop-opacity=".5"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></radialGradient>
-      <clipPath id="rdc"><path d="${poly(dq)}"/></clipPath><clipPath id="rsc"><path d="${poly(scq)}"/></clipPath></defs>`;
+      <linearGradient id="rcn" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity=".3"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><clipPath id="rdc"><path d="${poly(dq)}"/></clipPath><clipPath id="rsc"><path d="${poly(scq)}"/></clipPath></defs>`;
     const st = {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, solid = {...st, fill: 'var(--bg)'};
-    el = {glow: mk('ellipse', {fill: 'url(#rg)'}), wedge: mk('path', {fill: 'url(#rl)', opacity: 0}), doorL: mk('path', {d: poly(dq), fill: 'url(#rdl)', opacity: 0}), beam: mk('path', {fill: top, opacity: 0}),
+    el = {glow: mk('ellipse', {fill: 'url(#rg)'}), cone: mk('path', {fill: 'url(#rcn)', opacity: 0}), lamp: mk('path', {...solid, opacity: 0}), bulb: mk('circle', {fill: top, opacity: 0}), dglow: mk('circle', {fill: 'url(#rsp)', opacity: 0}), dlamp: mk('path', {...solid, opacity: 0}), wedge: mk('path', {fill: 'url(#rl)', opacity: 0}), doorL: mk('path', {d: poly(dq), fill: 'url(#rdl)', opacity: 0}), beam: mk('path', {fill: top, opacity: 0}),
       scr: mk('g', {'clip-path': 'url(#rsc)', opacity: 0}), spot: mk('ellipse', {fill: 'url(#rsp)', opacity: 0}), board: mk('g', {opacity: 0}), leaf: mk('path', {...solid, opacity: 0}),
       shadows: mk('g', {fill: shade}), figA: mk('g', {fill: dark, 'clip-path': 'url(#rdc)'}), chairA: mk('path', {...st, stroke: dark, 'stroke-width': 2, 'clip-path': 'url(#rdc)'}), chair: mk('path', {...solid}),
       fig: mk('g', {fill: 'url(#rb)'}), chairF: mk('path', {...solid}), table: mk('path', {...solid}), proj: mk('path', {...solid}), jamb: mk('path', {...st, opacity: 0}),
@@ -1795,6 +1795,12 @@ const restScene = (() => {
     el.bd = [15, 10, 5, 2].map((r, i) => mk('ellipse', {fill: i === 3 ? top : 'var(--bg)', stroke: 'var(--li2)', 'stroke-width': 1.3}, el.board)); el.stuck = mk('path', {...st, stroke: top, 'stroke-width': 1.8}, el.board);
     const g = P([0, 0, 14]); for (const [k, v] of [['cx', g[0]], ['cy', g[1]], ['rx', W * .56], ['ry', 34 * E.u + 8]]) el.glow.setAttribute(k, F(v));
     el.wedge.setAttribute('d', poly([[-30, 0, ZD], [30, 0, ZD], [96, 0, ZD + 210], [-40, 0, ZD + 210]]));
+    /* подвесная лампа над столиком: шнур, абажур и конус света до пола; светильник над дверью */
+    const LZ = ZC + 34, lp = (x, y, z = LZ) => P([x, y, z]), s1 = lp(-9, 198), s2 = lp(9, 198), s3 = lp(4, 208), s4 = lp(-4, 208), cord = lp(0, 208), f1 = lp(0, 0, LZ - 92), f2 = lp(0, 0, LZ + 92);
+    el.lamp.setAttribute('d', `M${F(cord[0])} ${F(cord[1])}V-20M${F(s1[0])} ${F(s1[1])}L${F(s4[0])} ${F(s4[1])}L${F(s3[0])} ${F(s3[1])}L${F(s2[0])} ${F(s2[1])}Z`);
+    el.cone.setAttribute('d', `M${F(s1[0])} ${F(s1[1])}L${F(f1[0])} ${F(f1[1])}L${F(f2[0])} ${F(f2[1])}L${F(s2[0])} ${F(s2[1])}Z`);
+    const bl = lp(0, 196); for (const [k, v] of [['cx', bl[0]], ['cy', bl[1]], ['r', 3.2 * E.u]]) el.bulb.setAttribute(k, F(v));
+    const d1 = P([0, 206, ZD]), d2 = P([0, 200, ZD + 7]); el.dlamp.setAttribute('d', `M${F(d1[0])} ${F(d1[1])}L${F(d2[0])} ${F(d2[1])}M${F(d2[0] - 4)} ${F(d2[1])}h8l-2 5h-4z`); for (const [k, v] of [['cx', d2[0]], ['cy', d2[1] + 14], ['r', 44 * E.u]]) el.dglow.setAttribute(k, F(v));
     el.jamb.setAttribute('d', poly([[-30, 0, ZD], [-30, 192, ZD], [30, 192, ZD]], false));
     /* столик: круглая столешница на одной ножке; на нём проектор */
     const ring = (y, r, zc) => Array.from({length: 22}, (_, i) => [r * Math.cos(i / 22 * 6.283), y, zc + r * Math.sin(i / 22 * 6.283)]), TZ = ZT + 16;
@@ -1828,7 +1834,7 @@ const restScene = (() => {
   /* занятия: поза, кисти, наклон головы, предметы */
   function film(tt, T) { const k = ez(tt, 0, 1.2) * (1 - ez(tt, T - 1, T)), laugh = bump(seg(tt, 5.4, 6.6)), J = sit(-17 - 2 * laugh, br(tt) + 1.6 * laugh * Math.sin(tt * 31), .5 + .5 * Math.sin(tt * 2.3) > .97 ? 2 : 0), sh = 1.1 * Math.sin(tt * 1.1);
     return {J, hands: [[-13, 121 + sh, ZC - 25], [13, 121 + sh, ZC - 25]], nod: -.12 - .25 * laugh, scr: k, fl: .72 + .2 * Math.sin(tt * 7.3) * Math.sin(tt * 2.9) + .08 * Math.sin(tt * 17), cup: CUP, steam: 1, tt}; }
-  function darts(tt, T) { const up = ez(tt, .3, 1.2) * (1 - ez(tt, 9.4, 10.5)), bk = ez(tt, 0, .8) * (1 - ez(tt, T - 1, T)), o = {cup: CUP, steam: 1, stuck: 0, board: bk}; let thr = 0, cock = 0, n0 = -1;
+  function darts(tt, T) { const up = ez(tt, .3, 1.2) * (1 - ez(tt, 9.4, 10.5)), bk = ez(tt, 0, .8) * (1 - ez(tt, T - 1, T)), o = {cup: CUP, steam: 1, stuck: 0, board: bk, bt: tt}; let thr = 0, cock = 0, n0 = -1;
     [2, 4, 6].forEach((ts, n) => { const c = tt - ts; if (c > .5) o.stuck = n + 1; if (c < -.75 || c > 1) return; n0 = n; cock = ez(c, -.75, -.05) * (1 - ez(c, .16, 1)); thr = ez(c, -.02, .16) * (1 - ez(c, .3, 1)); o.c = c; });
     const win = bump(seg(tt, 7.2, 8.3)), J = blend(sit(-9, br(tt)), stand(ZS + 3 * thr, .06 + .1 * cock - .05 * thr, -4 * cock + 9 * thr, -1.5 * cock + 2 * thr), up); o.J = J;
     let rh = mix(lap(1), side(J, 1), up), lh = mix(lap(0), side(J, 0), up);
@@ -1845,10 +1851,12 @@ const restScene = (() => {
   function seated(ts) { let c = ((ts % LOOP) + LOOP) % LOOP, i = 0; const lt = c; while (c >= ACTS[i][1]) { c -= ACTS[i][1]; i++; }
     const cur = ACTS[i][0](c, ACTS[i][1]), k = ez(c, 0, 1); cur.lt = lt; if (k >= 1) return cur; const pv = ACTS[(i + ACTS.length - 1) % ACTS.length], was = pv[0](pv[1] - .01, pv[1]);
     return {...cur, J: blend(was.J, cur.J, k), hands: cur.hands.map((h, n) => mix(was.hands[n], h, k)), nod: L(was.nod || 0, cur.nod || 0, k), paper: k > .5 ? cur.paper : was.paper}; }
-  const ENTER = 7;
+  /* лампа зажигается с двумя миганиями, как старый светильник */
+  const flick = (t, a) => { const c = t - a; return c < 0 ? 0 : c < .07 ? .7 : c < .15 ? .08 : c < .21 ? .9 : c < .3 ? .3 : Math.min(1, .8 + (c - .3)); };
+  const LEAD = 1.5, ENTER = 7 + LEAD;
   function frame(now) {
-    if (!on) return; if (!t0) t0 = now; const t = (now - t0) / 1000; let o, door = 0, ch = {c: [0, 46, ZC], roll: 0, tilt: 0};
-    if (withEnter && t < ENTER) {
+    if (!on) return; if (!t0) t0 = now; const tr = (now - t0) / 1000; let t = tr, o, door = 0, lamp = 1, dl = 0, ch = {c: [0, 46, ZC], roll: 0, tilt: 0};
+    if (withEnter && tr < ENTER) { lamp = flick(tr, .25); t = tr - LEAD; dl = flick(tr, .95) * (1 - ez(t, 5.6, 6.9));      /* темнота — лампа над столиком — светильник над дверью — дверь открывается */
       door = ez(t, 0, .7) * (1 - ez(t, 5.3, 6.7)); const Z0 = ZD - 26, Z1 = ZC - 24, STEP = 41;
       const wk = seg(t, .55, 3.35), z = L(Z0, Z1, wk < .08 ? wk * wk / .16 : wk > .9 ? 1 - (1 - wk) * (1 - wk) / .2 : (wk - .04) / .91 * .955 + .0), ph = (z - Z0) / STEP * Math.PI;
       const put = ez(t, 3.35, 4.45), w2 = seg(t, 4.5, 5.4), z2 = L(Z1, ZS, io(w2)), ph2 = (z2 - Z1) / STEP * Math.PI + Math.PI, sitk = ez(t, 5.45, 6.35), settle = bump(seg(t, 6.25, 6.9));
@@ -1863,7 +1871,7 @@ const restScene = (() => {
       else if (t < 5.45) { J = w2 > 0 && w2 < 1 ? walk(z2, ph2, 3) : stand(z2, .02); hands = [swing(J, 0, ph2, 12), swing(J, 1, ph2, 12)]; o = {J, hands, nod: .1}; }
       else { J = blend(stand(ZS, .1 * bump(sitk), 12 * bump(sitk)), sit(-9 - 5 * settle, 0), sitk); J.hipC[1] -= 1.6 * settle; hands = [mix(side(J, 0), lap(0), sitk), mix(side(J, 1), lap(1), sitk)]; o = {J, hands, nod: .2 * bump(sitk)}; }
       o.cup = CUP; o.steam = 1;
-    } else o = seated(t - (withEnter ? ENTER : 0));
+    } else o = seated(tr - (withEnter ? ENTER : 0));
     /* фигура: части за стеной видны только сквозь проём и тёмные против света */
     const J = o.J, dr = R.draw(J, o.hands, o.nod || 0, o.rk || 0), zs = [];
     for (const g of J.legs) zs.push((g.hip[2] + g.kn[2]) / 2, (g.kn[2] + g.ank[2]) / 2, g.hip[2], g.kn[2], g.ank[2], g.ank[2] + 5, g.ank[2] + 13);
@@ -1873,19 +1881,24 @@ const restScene = (() => {
     el.chair.setAttribute('d', cb || cf ? '' : cd); el.chairF.setAttribute('d', cf ? cd : ''); el.chairA.setAttribute('d', cb ? cd : '');
     /* дверь: её нет, пока она закрыта; контур и свет появляются вместе с открыванием */
     const a = 82 * door * D; el.leaf.setAttribute('d', poly([[30, 0, ZD], [30, 192, ZD], [30 - 60 * Math.cos(a), 192, ZD + 60 * Math.sin(a)], [30 - 60 * Math.cos(a), 0, ZD + 60 * Math.sin(a)]]));
-    const dv = Math.min(1, door * 2.5); el.leaf.setAttribute('opacity', F(dv)); el.jamb.setAttribute('opacity', (.8 * dv).toFixed(2)); el.doorL.setAttribute('opacity', (.9 * door).toFixed(2)); el.wedge.setAttribute('opacity', (.55 * door).toFixed(2));
+    /* свет: на время кино лампа притушена; предметы видны настолько, насколько освещены */
+    const lv = lamp * (1 - .72 * (o.scr || 0)), amb = lamp <= 0 ? 0 : Math.min(1, .16 + .84 * lv);
+    el.cone.setAttribute('opacity', (.9 * lv).toFixed(2)); el.lamp.setAttribute('opacity', (.25 + .75 * lv).toFixed(2) * (lamp > 0 || !withEnter ? 1 : 0)); el.bulb.setAttribute('opacity', lv.toFixed(2)); el.glow.setAttribute('opacity', (.25 + .75 * lv).toFixed(2) * (lamp > 0 ? 1 : 0));
+    for (const k of ['table', 'proj', 'cup', 'shadows']) el[k].setAttribute('opacity', amb.toFixed(2));
+    el.dglow.setAttribute('opacity', (.5 * dl).toFixed(2)); el.dlamp.setAttribute('opacity', dl.toFixed(2)); for (const k of ['figA', 'chairA']) el[k].setAttribute('opacity', Math.min(1, door * 3).toFixed(2));
+    const dv = Math.max(Math.min(1, door * 2.5), .85 * dl); el.leaf.setAttribute('opacity', F(dv)); el.jamb.setAttribute('opacity', (.8 * dv).toFixed(2)); el.doorL.setAttribute('opacity', (.9 * door).toFixed(2)); el.wedge.setAttribute('opacity', (.55 * door).toFixed(2));
     /* тени на полу: человек, стул, столик */
     const sh = (i, x, z, r, kx = 1) => el.sh[i].setAttribute('d', poly(Array.from({length: 14}, (_, n) => [x + r * kx * Math.cos(n / 14 * 6.283), 0, z + r * Math.sin(n / 14 * 6.283)])));
     sh(0, J.hipC[0], (J.legs[0].ank[2] + J.legs[1].ank[2]) / 2 + 2, 15, 1.3); if (ch.c[1] < 60 && !cb) sh(1, ch.c[0], ch.c[2], 15); else el.sh[1].setAttribute('d', ''); sh(2, 0, TZ, 15); el.sh[0].setAttribute('opacity', J.hipC[2] < ZD ? 0 : 1);
     /* предметы */
     const c = P(o.cup || CUP); el.cup.setAttribute('d', `M${F(c[0] - 3.4)} ${F(c[1] - 8)}h6.8v6.4a1.6 1.6 0 0 1-1.6 1.6h-3.6a1.6 1.6 0 0 1-1.6-1.6zM${F(c[0] + 3.4)} ${F(c[1] - 6.6)}a2.4 2.4 0 0 1 0 4.6`);
-    const sy = c[1] - 10, w1 = Math.sin(t * 2.2) * 1.6; el.steam.setAttribute('d', `M${F(c[0] - 1.5)} ${F(sy)}q${F(-2 + w1)} -4 0 -8t0 -7M${F(c[0] + 2)} ${F(sy - 1)}q${F(2 - w1)} -4 0 -7`); el.steam.setAttribute('opacity', (.45 * (o.steam || 0)).toFixed(2));
+    const sy = c[1] - 10, w1 = Math.sin(t * 2.2) * 1.6; el.steam.setAttribute('d', `M${F(c[0] - 1.5)} ${F(sy)}q${F(-2 + w1)} -4 0 -8t0 -7M${F(c[0] + 2)} ${F(sy - 1)}q${F(2 - w1)} -4 0 -7`); el.steam.setAttribute('opacity', (.45 * (o.steam || 0) * amb).toFixed(2));
     if (o.paper) { const [hl, hr] = o.paper; el.paper.setAttribute('d', poly([R.add(hl, [-4, 19, 4]), R.add(hr, [4, 19, 4]), R.add(hr, [4, -15, -4]), R.add(hl, [-4, -15, -4])])); el.paper.setAttribute('opacity', .92); } else el.paper.setAttribute('opacity', 0);
     /* проектор: луч и картинка на стене появляются из темноты */
     const sk = o.scr || 0, fl = o.fl || 0; el.scr.setAttribute('opacity', (sk * fl).toFixed(2)); el.beam.setAttribute('opacity', (.07 * sk * fl).toFixed(3));
     if (sk > 0) el.bars.forEach((b, i) => { const x0 = -46 + ((o.tt * (9 + 5 * i) + i * 31) % 92), w = 10 + 9 * i, y0 = 66 + 14 * i; b.setAttribute('d', poly([[x0, y0, ZW], [x0, y0 + 9, ZW], [x0 + w, y0 + 9, ZW], [x0 + w, y0, ZW]]) + poly([[x0 - 92, y0, ZW], [x0 - 92, y0 + 9, ZW], [x0 - 92 + w, y0 + 9, ZW], [x0 - 92 + w, y0, ZW]])); b.setAttribute('opacity', .5 + .12 * i); });
     /* мишень */
-    el.board.setAttribute('opacity', F(o.board || 0)); el.spot.setAttribute('opacity', (.55 * (o.board || 0)).toFixed(2));
+    const bk = o.board || 0, bf = bk > 0 && bk < .5 && o.bt !== undefined ? flick(o.bt, .05) : bk; el.board.setAttribute('opacity', F(Math.min(1, bf))); el.spot.setAttribute('opacity', (.55 * Math.min(1, bf)).toFixed(2));
     if (o.fly) { const q = P(o.fly), q2 = P(R.add(o.fly, [0, 1, -9])); el.dart.setAttribute('d', `M${F(q2[0])} ${F(q2[1])}L${F(q[0])} ${F(q[1])}`); } else el.dart.setAttribute('d', '');
     let sd = ''; for (let n = 0; n < (o.stuck || 0); n++) { const q = P(BOARD(n)), q2 = P(R.add(BOARD(n), [0, 1.5, -9])); sd += `M${F(q2[0])} ${F(q2[1])}L${F(q[0])} ${F(q[1])}`; } el.stuck.setAttribute('d', sd);
     /* сигарета, огонёк, дым и честное предупреждение */
