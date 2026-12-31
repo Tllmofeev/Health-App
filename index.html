@@ -99,6 +99,9 @@ h2{font-size:15px;font-weight:700;line-height:1.2}
 .chips .newt{border-style:dashed;color:var(--li)}
 .chips button[aria-pressed=true]{background:var(--li);border-color:var(--li);color:var(--on);font-weight:600}
 .skip .row{opacity:.5}
+#rest-scene{margin:12px 0 10px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--well)}
+#rest-scene[hidden]{display:none}
+#rest-scene svg{display:block;width:100%;height:auto}
 .chips button.sug{border-color:var(--li);color:var(--li);font-weight:600}
 h3{font:500 10px "Unbounded",sans-serif;text-transform:uppercase;color:var(--li);margin:18px 0 2px}
 .note{margin:2px 0 0;color:var(--soft);font-size:13px}
@@ -212,6 +215,7 @@ h2,h3,#hm-now .t,dialog h2{text-wrap:balance} p,.note,li span{text-wrap:pretty}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .tools button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;font-size:13px;color:var(--li)}
 .tools button[aria-pressed=true]{background:var(--press);border-color:var(--li2)}
+.tools[hidden],.tools button[hidden]{display:none}
 .fnav{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;margin:14px 0 2px;font-size:13px;line-height:1.35;color:var(--soft);text-align:center}
 .fnav button{font-size:24px;color:var(--li)}
 .fnav button:disabled{opacity:.25}
@@ -322,6 +326,7 @@ dialog .stat b{font-size:20px}
     <div class="sess" id="sess"><p><span id="w-lab">Тренировка не начата</span><b id="w-time"></b></p><button id="w-reset" hidden>Сбросить</button><button id="w-go">Начать</button>
       <div class="adj" id="w-adj" role="group" aria-label="Поправить время тренировки" hidden><span id="w-adjt">Поправить время, мин</span><button data-adj="-5" aria-label="Убрать 5 минут">−5</button><button data-adj="-1" aria-label="Убрать 1 минуту">−1</button><button data-adj="1" aria-label="Добавить 1 минуту">+1</button><button data-adj="5" aria-label="Добавить 5 минут">+5</button></div></div>
     <p id="gym-off" hidden></p>
+    <div id="rest-scene" hidden aria-hidden="true"><svg></svg></div>
     <div id="gym-list"></div>
   </section>
   <section id="food" hidden><div class="head"><h2>Питание</h2><button id="edit2" aria-pressed="false">Править список</button></div><div id="food-list"></div>
@@ -758,6 +763,7 @@ function build() {
   $('#types').innerHTML = P.workouts.map(x => `<button data-w="${esc(x.id)}" class="${x.id === sug ? 'sug' : ''}" aria-pressed="${!m.rest && x.id === w.id}">${esc(x.name)}</button>`).join('') +
     `<button data-w="" aria-pressed="${!!m.rest && !m.none}">Без зала</button>` + (isToday ? '<button data-new="1" class="newt">+ Новая</button>' : '');
   $('#gym-off').hidden = !m.rest;
+  $('#t-idle').hidden = $('#b-focus').hidden = !!m.rest;      /* в день без зала таймер отдыха и режим «по одному» не нужны */
   if (m.none) $('#gym-off').textContent = isToday ? 'Тренировка на сегодня не выбрана. Нажмите нужную выше' + (sugW && P.workouts.length > 1 ? `: по очереди сейчас «${sugW.name}».` : '.') + ' Если зала сегодня нет, выберите «Без зала».'
     : cur > today() ? 'На этот день ничего не запланировано. Тренировку можно выбрать заранее или оставить как есть: в счёт дня зал пока не идёт.' : 'В этот день зал не отмечен. День посчитан как день без зала.';
   else if (m.rest) {
@@ -811,6 +817,7 @@ function build() {
   if (full && !was && !first) { bell.classList.remove('cheer'); void bell.offsetWidth; bell.classList.add('cheer'); }
   $('#count').innerHTML = dg(esc((all && done === all ? `Всё сделано: ${done}\u00a0из\u00a0${all}` : `Сделано ${done}\u00a0из\u00a0${all}`) + (plus ? ` и ещё ${plus} по желанию` : '')));
   settle();
+  restSync();
   /* пункт, который свернулся или раскрылся, мягко проявляется; звезда нового рекорда появляется со всплеском */
   if (!first) document.querySelectorAll('#main li[id]').forEach(li => { const h = tall.get(li.id); if (h && Math.abs(h - li.offsetHeight) > 24 && !(hold && hold.li === li.id)) li.classList.add('moved'); });
   const prNow = new Set(); document.querySelectorAll('.chip.pr').forEach(c => { const k = c.dataset.i + '-' + c.dataset.k; prNow.add(k); if (!first && !prSeen.has(k)) c.classList.add('burst'); });
@@ -1086,6 +1093,7 @@ $('#types').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.new) return askName('new');
   focusId = selId = null;
+  if (!b.dataset.w && cur === today()) { const m0 = marks(); if (!m0.rest || m0.none) restEnter = true; }
   mark(b.dataset.w ? {rest:false, w:b.dataset.w} : {rest:true});
 });
 $('#b-focus').addEventListener('click', () => { UI.focus = !UI.focus; focusId = selId = null; keepUI(); build(); });
@@ -1194,6 +1202,7 @@ function setTab(t, keepScroll) {
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   /* у каждого раздела своя прокрутка: возвращаемся туда, где остановились */
   if (!keepScroll) SC.scrollTop = pos[t] || 0;
+  try { restSync(); } catch {}
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
 document.querySelector('#bell').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
@@ -1364,7 +1373,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.17.1';
+const APP_V = '2.18';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1698,6 +1707,140 @@ $('#b-upd').addEventListener('click', async () => {
 });
 
 
+/* каркас фигуры атлета: общий для заставки и сценки дня отдыха. E — окружение: центр, пол, масштаб, поворот камеры (cs, sn) и наклон сверху (pitch).
+   Ось x — в стороны, y — вверх, z — вперёд */
+function figureRig(E) {
+  const cx = E.cx, fy = E.fy, u = E.u, PT = E.pitch || 0, F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k, D = Math.PI / 180;
+  const P = p => [cx + (p[0] * E.cs + p[2] * E.sn) * u, fy - p[1] * u + (p[2] * E.cs - p[0] * E.sn) * PT * u], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = v => Math.hypot(v[0], v[1], v[2]) || 1, nrm = v => { const l = len(v); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const wide = (w, d) => Math.sqrt(w * w * E.cs * E.cs + d * d * E.sn * E.sn);          /* видимая полуширина части с шириной w и глубиной d */
+  const cap = (A, Bq, r1, r2) => { const a = P(A), b = P(Bq), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); r1 *= u; r2 *= u;
+    if (d < .5) { const r = Math.max(r1, r2); return `M${F(a[0] - r)} ${F(a[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; }
+    const nx = -dy / d, ny = dx / d; return `M${F(a[0] + nx * r1)} ${F(a[1] + ny * r1)}A${F(r1)} ${F(r1)} 0 0 1 ${F(a[0] - nx * r1)} ${F(a[1] - ny * r1)}L${F(b[0] - nx * r2)} ${F(b[1] - ny * r2)}A${F(r2)} ${F(r2)} 0 0 1 ${F(b[0] + nx * r2)} ${F(b[1] + ny * r2)}Z`; };
+  /* пропорции по классической фигуре в восемь голов: ноги — половина роста, узкая стойка, руки до середины бедра */
+  const SHIN = 40, THIGH = 44, SPINE = 56, UP = 30, FORE = 27;
+  /* поза: s — глубина приседа 0…1, lean — наклон корпуса вперёд в градусах, lift — подъём на носки, hands — точки кистей в пространстве */
+  const body = (s, lean, lift, shrug = 0) => { const J = {s, lift, legs: [], sh: []};
+    for (const sd of [-1, 1]) { const ank = [sd * 8.8, 8 + lift, 0], a = 30 * s * D, o = 10 * s * D, kn = add(ank, nrm([sd * Math.sin(o), Math.cos(a), Math.sin(a)]), SHIN), bq = -76 * s * D, hip = add(kn, nrm([-sd * Math.sin(o) * .55, Math.cos(bq), Math.sin(bq)]), THIGH); J.legs.push({sd, ank, kn, hip}); }
+    J.hipC = [0, (J.legs[0].hip[1] + J.legs[1].hip[1]) / 2, J.legs[0].hip[2]]; J.up = [0, Math.cos(lean * D), Math.sin(lean * D)]; J.fw = [0, -Math.sin(lean * D), Math.cos(lean * D)];
+    J.neck = add(J.hipC, J.up, SPINE); J.sh = [-1, 1].map(sd => add(add(J.hipC, J.up, SPINE - 9.5 + shrug), [sd * (20.4 - shrug * .25), 0, 0])); return J; };
+  /* тело как на анатомическом силуэте: у каждой части свой профиль сечений — ширина, глубина и вынос в сторону или вперёд.
+     Отсюда дельты, бицепс, предплечье, широчайшие, талия, бёдра, икры, челюсть; контуры сглажены, суставы закрыты кругами */
+  const tube = S0 => { const n = S0.length, R = [], Lf = [];
+    for (let i = 0; i < n; i++) { const a = S0[Math.max(0, i - 1)].c, b2 = S0[Math.min(n - 1, i + 1)].c, dx = b2[0] - a[0], dy = b2[1] - a[1], l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l, q = S0[i]; R.push([q.c[0] + px * q.hw, q.c[1] + py * q.hw]); Lf.push([q.c[0] - px * q.hw, q.c[1] - py * q.hw]); }
+    const tip = (i, j) => { const a = S0[i].c, b2 = S0[j].c, dx = a[0] - b2[0], dy = a[1] - b2[1], l = Math.hypot(dx, dy) || 1; return [a[0] + dx / l * S0[i].hw * .5, a[1] + dy / l * S0[i].hw * .5]; };
+    const ring = [tip(0, 1), ...R, tip(n - 1, n - 2), ...Lf.reverse()], m = ring.length, mid = (i, j) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
+    let p = `M${F(mid(m - 1, 0)[0])} ${F(mid(m - 1, 0)[1])}`; for (let i = 0; i < m; i++) { const q = mid(i, (i + 1) % m); p += `Q${F(ring[i][0])} ${F(ring[i][1])} ${F(q[0])} ${F(q[1])}`; } return p + 'Z'; };
+  /* сечения вдоль кости A→B: [доля длины, полуширина, полуглубина, вынос в сторону, вынос вперёд] */
+  const secs = (A, Bq, sd, prof, lat = [1, 0, 0], fwd = [0, 0, 1]) => prof.map(q => ({c: P(add(add(add(A, sub(Bq, A), q[0]), lat, (q[3] || 0) * sd), fwd, q[4] || 0)), hw: wide(q[1], q[2]) * u}));
+  const dot = (C, w, d) => { const c = P(C), r = wide(w, d) * u; return `M${F(c[0] - r)} ${F(c[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; };
+  const THI = [[0, 8.8, 9.8, .5], [.22, 9.1, 10.1, .8], [.5, 8.2, 9.2, .6], [.78, 6.7, 7.4, .2], [1, 5.9, 6.5]];
+  const SHN = [[0, 5.9, 6.6], [.14, 5.6, 6.3], [.34, 6.5, 7.8, .6, -1.7], [.6, 4.9, 5.6, .2, -.9], [.86, 3.5, 4], [1, 3.3, 3.8]];
+  const UPA = [[0, 6.7, 7.3, 1], [.2, 6.6, 7.2, .9], [.5, 5.7, 6.5, .3, .5], [.82, 4.7, 5.1], [1, 4.5, 4.8]];
+  const FOA = [[0, 4.5, 4.8], [.2, 5.2, 5, .3], [.55, 4.2, 4], [.88, 3.05, 2.7], [1, 2.9, 2.5]];
+  const HND = [[0, 2.1, 2.9], [.4, 2.3, 4.1], [.8, 2, 3.4], [1, 1.5, 2.2]];
+  const TOR = [[-.15, 6.5, 8.2], [-.05, 14.4, 10.4, 0, -2], [.08, 14.9, 10.6, 0, -2.2], [.22, 13.6, 10, 0, -.6], [.36, 12.9, 9.4], [.5, 15, 11, 0, 1.2], [.66, 18.3, 12.6, 0, 2.2], [.8, 20, 11.6, 0, 1], [.9, 18.2, 9.6], [.97, 11, 7.5], [1.04, 6.4, 6.5]];
+  const HED = [[0, 6, 7, 0, 2], [.14, 7.6, 8.9, 0, 1.4], [.4, 8.9, 10.3, 0, .3], [.66, 9, 10.8, 0, -.5], [.86, 8.5, 10.3, 0, -.5], [.97, 7, 8.6, 0, -.3], [1.02, 5, 6.2]];
+  const draw = (J, hands, nod = 0, rk = 0) => { const d = [], hp = [], {hipC, up, fw} = J;
+    for (const g of J.legs) { const sd = g.sd, heel = [g.ank[0], g.ank[1] - 4.6 + J.lift * .25, g.ank[2] - 6.5], toe = [g.ank[0] + sd * 1.5, g.ank[1] - 5.1 - J.lift + (g.tip || 0), g.ank[2] + 16.5];
+      d.push(tube(secs(g.hip, g.kn, sd, THI)), tube(secs(g.kn, g.ank, sd, SHN)), dot(g.hip, 8.6, 9.6), dot(g.kn, 5.9, 6.6), dot(g.ank, 3.3, 3.8), cap(heel, toe, 3.2, 2.6), dot(add(toe, [0, 0, -3]), 3.9, 2.8)); }
+    d.push(tube(secs(hipC, add(hipC, up, SPINE), 1, TOR, [1, 0, 0], fw)));
+    const hup = nrm(add(add(up, [0, 1, 0], .8), fw, .35 * nod)), hb = add(add(J.neck, up, 1.5), hup, 2.5), ht = add(hb, hup, 23.5);
+    d.push(tube(secs(add(J.neck, up, -4), add(hb, hup, 6), 1, [[0, 6.4, 6.6], [.5, 5.7, 6.2], [1, 5.6, 6.2]])), tube(secs(hb, ht, 1, HED, [1, 0, 0], fw)));
+    hands.forEach((hd, i) => { const sd = i ? 1 : -1, S0 = J.sh[i]; let v = sub(hd, S0), dl = len(v); const mx = UP + FORE - .15; if (dl > mx) { hd = add(S0, v, mx / dl); v = sub(hd, S0); dl = mx; }
+      const dir = nrm(v), aa = (UP * UP - FORE * FORE + dl * dl) / (2 * dl), hh = Math.sqrt(Math.max(0, UP * UP - aa * aa)), pref = [sd * L(.7, .45, rk), L(-.25, -1, rk), L(-1, .7, rk)], dt = pref[0] * dir[0] + pref[1] * dir[1] + pref[2] * dir[2], bd = nrm(sub(pref, [dir[0] * dt, dir[1] * dt, dir[2] * dt])), el = add(add(S0, dir, aa), bd, hh);
+      d.push(tube(secs(S0, el, sd, UPA)), tube(secs(el, hd, sd, FOA)), tube(secs(hd, add(hd, nrm(sub(hd, el)), 10.5), sd, HND)), dot(S0, 6.9, 7.4), dot(el, 4.6, 4.9), dot(hd, 2.9, 2.6)); hp[i] = P(hd); });
+    return {d, hands: hp, top: P(ht)[1]}; };
+  return {P, add, sub, len, nrm, body, draw, SHIN, THIGH, SPINE, UP, FORE};
+}
+
+/* сценка дня отдыха на вкладке «Зал»: тот же атлет заходит в дверь, приносит стул, садится и до конца дня занят своим —
+   пьёт кофе, читает газету, смотрит кино, играет в дартс. Вход проигрывается один раз, когда нажато «Без зала»; дальше он уже на месте.
+   Работает только пока вкладка открыта; при «Уменьшении движения» стоит неподвижным кадром */
+const restScene = (() => {
+  const box = $('#rest-scene'), svg = box.querySelector('svg'), NSV = 'http://www.w3.org/2000/svg', D = Math.PI / 180, HH = 250;
+  const mk = (tag, at, into) => { const e = document.createElementNS(NSV, tag); for (const k in at) e.setAttribute(k, at[k]); (into || svg).append(e); return e; };
+  const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => [L(a[0], b[0], k), L(a[1], b[1], k), L(a[2], b[2], k)];
+  const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * Math.max(0, Math.min(1, q)));
+  const ZD = -150, ZC = -18, ZS = ZC + 16, ZT = 30, TVZ = 140, BZ = 166;      /* дверь, стул, место стоя, стол, экран, мишень — вдоль комнаты */
+  let R = null, E = null, raf = 0, t0 = 0, withEnter = false, W = 0, el = null, on = false;
+  function setup() {
+    W = Math.max(280, box.clientWidth || 334); svg.setAttribute('viewBox', `0 0 ${W} ${HH}`); svg.innerHTML = '';
+    E = {cx: W / 2 - 4, fy: HH - 40, u: Math.min(.95, W / 372), cs: Math.cos(64 * D), sn: Math.sin(64 * D), pitch: .17}; R = figureRig(E);
+    const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)';
+    svg.innerHTML = `<defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${F(E.fy - 180 * E.u)}" y2="${E.fy}"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient><radialGradient id="rg"><stop offset="0" stop-color="var(--li2)" stop-opacity=".3"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient><linearGradient id="rl" x1="0" x2="1"><stop offset="0" stop-color="var(--li)" stop-opacity=".5"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient></defs>`;
+    const st = {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'};
+    el = {glow: mk('ellipse', {fill: 'url(#rg)'}), rug: mk('path', {fill: 'var(--li2)', opacity: .1}), wedge: mk('path', {fill: 'url(#rl)', opacity: 0}), doorL: mk('path', {fill: 'var(--li)', opacity: 0}), door: mk('path', {...st, opacity: .7}), leaf: mk('path', {...st, fill: 'var(--card2)'}),
+      tvl: mk('path', {fill: 'var(--li)', opacity: 0}), tv: mk('path', {...st, fill: 'var(--card2)'}), tvs: mk('path', {fill: 'var(--li)', opacity: .12}), board: mk('g', {}), chair: mk('path', {...st, fill: 'var(--card2)', 'fill-opacity': .9}),
+      fig: mk('g', {fill: 'url(#rb)'}), table: mk('path', {...st, fill: 'var(--card2)', 'fill-opacity': .92}), paper: mk('path', {fill: top, stroke: 'var(--li2)', 'stroke-width': 1, opacity: 0}), cup: mk('path', {fill: top}), steam: mk('path', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.2, 'stroke-linecap': 'round', opacity: .5}), dart: mk('path', {fill: 'none', stroke: top, 'stroke-width': 2, 'stroke-linecap': 'round'})};
+    el.parts = Array.from({length: 30}, () => mk('path', {}, el.fig));
+    el.bd = [14, 9, 4].map((r, i) => mk('ellipse', {fill: i === 2 ? 'var(--li)' : 'none', stroke: 'var(--li2)', 'stroke-width': 1.4}, el.board)); el.stuck = mk('path', {fill: 'none', stroke: top, 'stroke-width': 1.8, 'stroke-linecap': 'round'}, el.board);
+    const P = R.P, poly = (pts, z = true) => 'M' + pts.map(p => { const q = P(p); return F(q[0]) + ' ' + F(q[1]); }).join('L') + (z ? 'Z' : '');
+    el.poly = poly;
+    const g = P([0, 0, 20]); el.glow.setAttribute('cx', F(g[0])); el.glow.setAttribute('cy', F(g[1])); el.glow.setAttribute('rx', F(W * .5)); el.glow.setAttribute('ry', 30);
+    el.rug.setAttribute('d', poly(Array.from({length: 28}, (_, i) => [62 * Math.cos(i / 28 * 6.283), 0, 14 + 74 * Math.sin(i / 28 * 6.283)])));
+    el.door.setAttribute('d', poly([[-30, 0, ZD], [-30, 190, ZD], [30, 190, ZD], [30, 0, ZD]], false)); el.doorL.setAttribute('d', poly([[-30, 0, ZD], [-30, 190, ZD], [30, 190, ZD], [30, 0, ZD]]));
+    el.wedge.setAttribute('d', poly([[-30, 0, ZD], [30, 0, ZD], [78, 0, ZD + 190], [-34, 0, ZD + 190]]));
+    el.table.setAttribute('d', poly([[-17, 58, ZT], [17, 58, ZT], [17, 58, ZT + 32], [-17, 58, ZT + 32]]) + [[-15, ZT + 2], [15, ZT + 2], [15, ZT + 30], [-15, ZT + 30]].map(q => poly([[q[0], 58, q[1]], [q[0], 0, q[1]]], false)).join(''));
+    el.tv.setAttribute('d', poly([[-27, 46, TVZ], [-27, 88, TVZ], [27, 88, TVZ], [27, 46, TVZ]]) + poly([[0, 46, TVZ], [0, 0, TVZ]], false) + poly([[-12, 0, TVZ], [12, 0, TVZ]], false)); el.tvs.setAttribute('d', poly([[-24, 49, TVZ], [-24, 85, TVZ], [24, 85, TVZ], [24, 49, TVZ]]));
+    el.tvl.setAttribute('d', poly([[-24, 49, TVZ], [-24, 85, TVZ], [0, 118, ZC + 30], [0, 40, ZC + 30], [24, 49, TVZ]]));
+    const bc = P([0, 126, BZ]); el.bd.forEach((c, i) => { const r = [14, 9, 3.4][i] * E.u; c.setAttribute('cx', F(bc[0])); c.setAttribute('cy', F(bc[1])); c.setAttribute('rx', F(Math.max(1.6, r * E.cs + r * .25))); c.setAttribute('ry', F(r)); });
+  }
+  /* стул: сиденье, спинка, ножки; o — сдвиг, пока его несут */
+  const chair = o => { const p = (x, y, z) => [x + o[0], y + o[1], z + o[2]], q = el.poly; return q([p(-11, 46, -11), p(11, 46, -11), p(11, 46, 11), p(-11, 46, 11)]) + q([p(-11, 46, -11), p(-11, 92, -11), p(11, 92, -11), p(11, 46, -11)]) + [[-11, -11], [11, -11], [11, 11], [-11, 11]].map(c => q([p(c[0], 46, c[1]), p(c[0], 0, c[1])], false)).join(''); };
+  const mkJ = (hipC, lean, legs, shrug = 0) => { const J = {s: 0, lift: 0, hipC, legs: legs.map(g => ({...g, hip: [g.sd * 8.8, hipC[1], hipC[2]]}))}; J.up = [0, Math.cos(lean * D), Math.sin(lean * D)]; J.fw = [0, -Math.sin(lean * D), Math.cos(lean * D)];
+    J.neck = R.add(hipC, J.up, R.SPINE); J.sh = [-1, 1].map(sd => R.add(R.add(hipC, J.up, R.SPINE - 9.5 + shrug), [sd * 20.4, 0, 0])); J.lean = lean; return J; };
+  const stand = z => mkJ([0, 92, z], 0, [-1, 1].map(sd => ({sd, kn: [sd * 8.8, 48, z + .5], ank: [sd * 8.8, 8, z]})));
+  const sit = (lean = -9) => mkJ([0, 51, ZC], lean, [-1, 1].map(sd => ({sd, kn: [sd * 9.5, 50, ZC + 41], ank: [sd * 10, 8, ZC + 45]})));
+  /* шаг: бёдра качаются в противофазе, колено сгибается на переносе; высота таза подбирается так, чтобы опорная стопа стояла на полу */
+  const walk = (z, ph) => { const legs = [-1, 1].map(sd => { const p = ph + (sd > 0 ? 0 : Math.PI), ta = .5 * Math.sin(p), kf = .14 + .85 * Math.max(0, Math.cos(p)) * (Math.sin(p) < .6 ? 1 : .4), sa = ta - kf;
+      const kn = [sd * 8.8, -R.THIGH * Math.cos(ta), z + R.THIGH * Math.sin(ta)], ank = [sd * 8.8, kn[1] - R.SHIN * Math.cos(sa), kn[2] + R.SHIN * Math.sin(sa)]; return {sd, kn, ank}; });
+    const hy = 8 - Math.min(legs[0].ank[1], legs[1].ank[1]); for (const g of legs) { g.kn[1] += hy; g.ank[1] += hy; } return mkJ([0, hy, z], 4, legs); };
+  const blend = (a, b, k) => mkJ(mix(a.hipC, b.hipC, k), L(a.lean, b.lean, k), a.legs.map((g, i) => ({sd: g.sd, kn: mix(g.kn, b.legs[i].kn, k), ank: mix(g.ank, b.legs[i].ank, k)})));
+  const side = (J, i) => R.add(J.sh[i], [(i ? 1 : -1) * 2.5, -55.5, 3]), lap = i => [(i ? 1 : -1) * 10, 55, ZC + 30];
+  const CUP = [11, 60, ZT + 8], MOUTH = [3, 113, ZC + 6];
+  /* занятия сидя: возвращают позу, точки кистей, наклон головы и предметы */
+  function coffee(tt) { const c = tt % 5.2, k = io(seg(c, 1.1, 1.7)) * (1 - io(seg(c, 2.6, 3.2))), J = sit(-9 - 4 * k), rh = mix(R.add(CUP, [0, 4, 0]), MOUTH, k); return {J, hands: [lap(0), rh], nod: -.3 * k, cup: R.add(rh, [0, -4, 0]), steam: 1 - k}; }
+  function paper(tt) { const turn = bump(seg(tt % 6, 4.2, 5.1)), J = sit(-6), hl = [-13, 80, ZC + 31], hr = [13 - 17 * turn, 80 + 5 * turn, ZC + 31 + 4 * turn]; return {J, hands: [hl, hr], nod: .5, paper: [hl, hr], cup: CUP, steam: 1}; }
+  function film(tt) { const J = sit(-19), sh = 1.2 * Math.sin(tt * 1.1); return {J, hands: [[-13, 121 + sh, ZC - 24], [13, 121 + sh, ZC - 24]], nod: -.1, rk: 0, tv: .5 + .25 * Math.sin(tt * 7.3) * Math.sin(tt * 2.9) + .15 * Math.sin(tt * 13), cup: CUP, steam: 1}; }
+  function darts(tt) { const up = io(seg(tt, 0, .9)) * (1 - io(seg(tt, 9.6, 10.6))), J = blend(sit(), stand(ZS), up), o = {J, cup: CUP, steam: 1, nod: -.05 * up, stuck: 0};
+    let rh = mix(lap(1), side(J, 1), up); const lh = mix(lap(0), side(J, 0), up);
+    [1.7, 3.6, 5.5].forEach((ts, n) => { const c = tt - ts; if (c > .46) o.stuck = n + 1; if (c < -.6 || c > .9) return; const cock = io(seg(c, -.6, 0)) * (1 - io(seg(c, .18, .9))), thr = io(seg(c, 0, .18)) * (1 - io(seg(c, .3, .9)));
+      rh = mix(mix(side(J, 1), [15, 128, ZS - 8], cock), [13, 124, ZS + 36], thr); if (c >= .1 && c <= .46) { const q = seg(c, .1, .46), a = mix([13, 124, ZS + 36], [0, 126 + [3, -4, 1][n], BZ], q); a[1] += 9 * Math.sin(Math.PI * q); o.fly = a; } });
+    o.hands = [lh, rh]; return o; }
+  const ACTS = [[coffee, 10.4], [paper, 12], [film, 11], [darts, 12]], LOOP = ACTS.reduce((a, x) => a + x[1], 0);
+  function seated(ts) { let c = ((ts % LOOP) + LOOP) % LOOP, i = 0; while (c >= ACTS[i][1]) { c -= ACTS[i][1]; i++; }
+    const cur = ACTS[i][0](c), k = io(seg(c, 0, .8)); if (k >= 1) return cur; const pv = ACTS[(i + ACTS.length - 1) % ACTS.length], was = pv[0](pv[1] - .01);
+    return {...cur, J: blend(was.J, cur.J, k), hands: cur.hands.map((h, n) => mix(was.hands[n], h, k)), nod: L(was.nod || 0, cur.nod || 0, k), paper: k > .5 ? cur.paper : was.paper, tv: (cur.tv || 0) * k + (was.tv || 0) * (1 - k)}; }
+  const ENTER = 5.4;
+  function frame(now) {
+    if (!on) return; if (!t0) t0 = now; const t = (now - t0) / 1000, P = R.P; let o, doorA = 10, light = .22, ch = [0, 0, ZC];
+    if (withEnter && t < ENTER) { doorA = 78 * io(seg(t, 0, .55)) * (1 - .87 * io(seg(t, 4.1, 5.2))); light = io(seg(t, 0, .5)) * (1 - .75 * io(seg(t, 4.1, 5.2)));
+      const wq = seg(t, .45, 3.4), z = L(ZD + 4, ZS, wq < .9 ? wq / .9 * .94 : .94 + (wq - .9) / .1 * .06), going = t > .45 && t < 3.4, J0 = going ? walk(z, (z - ZD) / 41 * Math.PI) : stand(t <= .45 ? ZD + 4 : ZS), down = io(seg(t, 3.4, 3.95)), sitk = io(seg(t, 4, 4.8));
+      const J = sitk > 0 ? blend(stand(ZS), sit(), sitk) : J0, carry = [0, 7 * (1 - down), L(z - 30, ZC, down)]; ch = carry;
+      const hold = [9, 92 + 7 * (1 - down), carry[2] - 11], rh = down < 1 ? mix(hold, side(J, 1), io(seg(t, 3.8, 4.1))) : mix(side(J, 1), lap(1), sitk), sw = going ? 13 * Math.sin((z - ZD) / 41 * Math.PI) : 0;
+      o = {J, hands: [sitk > 0 ? mix(side(J, 0), lap(0), sitk) : R.add(side(J, 0), [0, 0, sw]), rh], nod: .15 * (1 - sitk), cup: CUP, steam: 1}; }
+    else o = seated(t - (withEnter ? ENTER : 0));
+    const dr = R.draw(o.J, o.hands, o.nod || 0, o.rk || 0); el.parts.forEach((p, i) => p.setAttribute('d', dr.d[i] || ''));
+    el.chair.setAttribute('d', chair(ch)); const a = doorA * D; el.leaf.setAttribute('d', el.poly([[-30, 0, ZD], [-30, 190, ZD], [-30 + 60 * Math.cos(a), 190, ZD + 60 * Math.sin(a)], [-30 + 60 * Math.cos(a), 0, ZD + 60 * Math.sin(a)]]));
+    el.doorL.setAttribute('opacity', (.55 * light).toFixed(2)); el.wedge.setAttribute('opacity', (.5 * light).toFixed(2));
+    const c = P(o.cup || CUP); el.cup.setAttribute('d', `M${F(c[0] - 3.4)} ${F(c[1] - 8)}h6.8v6.4a1.6 1.6 0 0 1-1.6 1.6h-3.6a1.6 1.6 0 0 1-1.6-1.6zM${F(c[0] + 3.4)} ${F(c[1] - 6.6)}a2.4 2.4 0 0 1 0 4.6`);
+    const sy = c[1] - 10, w1 = Math.sin(t * 2.2) * 1.6; el.steam.setAttribute('d', o.steam ? `M${F(c[0] - 1.5)} ${F(sy)}q${F(-2 + w1)} -4 0 -8t0 -7M${F(c[0] + 2)} ${F(sy - 1)}q${F(2 - w1)} -4 0 -7` : ''); el.steam.setAttribute('opacity', (.45 * (o.steam || 0)).toFixed(2));
+    if (o.paper) { const [hl, hr] = o.paper; el.paper.setAttribute('d', el.poly([R.add(hl, [-4, 19, 4]), R.add(hr, [4, 19, 4]), R.add(hr, [4, -15, -4]), R.add(hl, [-4, -15, -4])])); el.paper.setAttribute('opacity', .92); } else el.paper.setAttribute('opacity', 0);
+    el.tvl.setAttribute('opacity', (.11 * (o.tv || 0)).toFixed(3)); el.tvs.setAttribute('opacity', (.1 + .75 * (o.tv || 0)).toFixed(2));
+    if (o.fly) { const q = P(o.fly), q2 = P(R.add(o.fly, [0, 0, -9])); el.dart.setAttribute('d', `M${F(q2[0])} ${F(q2[1])}L${F(q[0])} ${F(q[1])}`); } else el.dart.setAttribute('d', '');
+    let sd = ''; for (let n = 0; n < (o.stuck || 0); n++) { const q = P([0, 126 + [3, -4, 1][n], BZ]), q2 = P([0, 127 + [3, -4, 1][n], BZ - 9]); sd += `M${F(q2[0])} ${F(q2[1])}L${F(q[0])} ${F(q[1])}`; } el.stuck.setAttribute('d', sd);
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; raf = requestAnimationFrame(frame);
+  }
+  return {sync(show, enter) {
+    if (show && enter) { on = false; cancelAnimationFrame(raf); }
+    if (show === on && !enter) return;
+    box.hidden = !show; cancelAnimationFrame(raf); on = show; if (!show) return;
+    setup(); withEnter = !!enter && !matchMedia('(prefers-reduced-motion:reduce)').matches; t0 = 0; raf = requestAnimationFrame(frame);
+  }, redraw() { if (on) { cancelAnimationFrame(raf); setup(); raf = requestAnimationFrame(frame); } }};
+})();
+let restEnter = false;
+function restSync() { let show = false; try { const m = marks(); show = tab === 'gym' && !!m.rest && !m.none && cur === today() && !editing; } catch {} const en = show && restEnter; if (show) restEnter = false; restScene.sync(show, en); }
+
 /* заставка при запуске: силуэт атлета в профиль берёт гриф с пола и встаёт; камера по ходу движения обходит его и к броску смотрит спереди.
    На втором приседе он выбрасывает гриф вверх, и тот встаёт в шапку ровно в размер шкалы; от него расходятся волны и проявляются участки.
    Фигура собрана из объёмных частей (у торса и головы есть ширина и глубина), поэтому поворот камеры настоящий, а не подмена картинок.
@@ -1728,14 +1871,10 @@ function intro(force) {
   const envF = mk('g', {});
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k, D = Math.PI / 180;
   const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), inn = t => t * t, seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * q);
-  /* камера: th — угол обхода, 90° профиль, 0° вид спереди. Ось x — в стороны, y — вверх, z — вперёд */
+  /* камера: th — угол обхода, 90° профиль, 0° вид спереди */
   let cs = 0, sn = 1;
-  const P = p => [cx + (p[0] * cs + p[2] * sn) * u, fy - p[1] * u], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = v => Math.hypot(v[0], v[1], v[2]) || 1, nrm = v => { const l = len(v); return [v[0] / l, v[1] / l, v[2] / l]; };
-  const wide = (w, d) => Math.sqrt(w * w * cs * cs + d * d * sn * sn);          /* видимая полуширина части с шириной w и глубиной d */
-  const cap = (A, Bq, r1, r2) => { const a = P(A), b = P(Bq), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); r1 *= u; r2 *= u;
-    if (d < .5) { const r = Math.max(r1, r2); return `M${F(a[0] - r)} ${F(a[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; }
-    const nx = -dy / d, ny = dx / d; return `M${F(a[0] + nx * r1)} ${F(a[1] + ny * r1)}A${F(r1)} ${F(r1)} 0 0 1 ${F(a[0] - nx * r1)} ${F(a[1] - ny * r1)}L${F(b[0] - nx * r2)} ${F(b[1] - ny * r2)}A${F(r2)} ${F(r2)} 0 0 1 ${F(b[0] + nx * r2)} ${F(b[1] + ny * r2)}Z`; };
-  const ell = (C, rx, ry, rot) => { const c = P(C), co = Math.cos(rot), si = Math.sin(rot), x1 = c[0] - rx * co, y1 = c[1] - rx * si, x2 = c[0] + rx * co, y2 = c[1] + rx * si, r = F(rot / D); return `M${F(x1)} ${F(y1)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x2)} ${F(y2)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x1)} ${F(y1)}Z`; };
+  const E = {cx, fy, u, cs, sn, pitch: 0}, R = figureRig(E), {P, add, sub, len, nrm, body, UP, FORE} = R, GX = 27;
+  const draw = (J, hands, nod = 0, rk = 0) => { const o = R.draw(J, hands, nod, rk); for (const Ly of layers) for (let i = 0; i < NP; i++) Ly[i].setAttribute('d', o.d[i] || ''); o.hands.forEach((g, i) => set(grips[i], {cx: F(g[0]), cy: F(g[1])})); set(grad, {y1: F(o.top), y2: fy}); };
   /* окружение видно чуть сверху (PITCH) и с лёгкой перспективой: ближнее крупнее и размытее, дальнее мельче */
   const MAXR = 8;      /* ни одна пылинка не крупнее 16 точек в поперечнике: это около 2,5 мм на экране iPhone */
   const PITCH = .19, RING = 68, Y0 = -(H - fy) / u - 12, YS = H / u + 24;      /* пылинки занимают весь экран по высоте, от пола под стопами до шапки */
@@ -1754,41 +1893,6 @@ function intro(force) {
       const op = Math.max(0, Math.min(.92, (m.big ? .34 : 1) * Math.min(m.r * u * f, MAXR) / rr + (m.big ? .05 : .1)) * (.7 + .3 * Math.sin(ts * 1.5 + m.ph)) * edge * (UI.light ? .75 : 1));
       if (X < -rr || X > W + rr || Y < -rr || Y > H + rr) { m.el.setAttribute('opacity', 0); continue; }
       set(m.el, {cx: F(X), cy: F(Y), r: F(rr), opacity: op.toFixed(2)}); const fr = dz > 14; if (fr !== m.front) { m.front = fr; (fr ? envF : envB).append(m.el); } } };
-  /* пропорции по классической фигуре в восемь голов: ноги — половина роста, узкая стойка, руки до середины бедра */
-  const SHIN = 40, THIGH = 44, SPINE = 56, UP = 30, FORE = 27, GX = 27;
-  /* поза: s — глубина приседа 0…1, lean — наклон корпуса вперёд в градусах, lift — подъём на носки, hands — точки кистей в пространстве */
-  const body = (s, lean, lift, shrug = 0) => { const J = {s, lift, legs: [], sh: []};
-    for (const sd of [-1, 1]) { const ank = [sd * 8.8, 8 + lift, 0], a = 30 * s * D, o = 10 * s * D, kn = add(ank, nrm([sd * Math.sin(o), Math.cos(a), Math.sin(a)]), SHIN), bq = -76 * s * D, hip = add(kn, nrm([-sd * Math.sin(o) * .55, Math.cos(bq), Math.sin(bq)]), THIGH); J.legs.push({sd, ank, kn, hip}); }
-    J.hipC = [0, (J.legs[0].hip[1] + J.legs[1].hip[1]) / 2, J.legs[0].hip[2]]; J.up = [0, Math.cos(lean * D), Math.sin(lean * D)]; J.fw = [0, -Math.sin(lean * D), Math.cos(lean * D)];
-    J.neck = add(J.hipC, J.up, SPINE); J.sh = [-1, 1].map(sd => add(add(J.hipC, J.up, SPINE - 9.5 + shrug), [sd * (20.4 - shrug * .25), 0, 0])); return J; };
-  /* тело как на анатомическом силуэте: у каждой части свой профиль сечений — ширина, глубина и вынос в сторону или вперёд.
-     Отсюда дельты, бицепс, предплечье, широчайшие, талия, бёдра, икры, челюсть; контуры сглажены, суставы закрыты кругами */
-  const tube = S0 => { const n = S0.length, R = [], Lf = [];
-    for (let i = 0; i < n; i++) { const a = S0[Math.max(0, i - 1)].c, b2 = S0[Math.min(n - 1, i + 1)].c, dx = b2[0] - a[0], dy = b2[1] - a[1], l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l, q = S0[i]; R.push([q.c[0] + px * q.hw, q.c[1] + py * q.hw]); Lf.push([q.c[0] - px * q.hw, q.c[1] - py * q.hw]); }
-    const tip = (i, j) => { const a = S0[i].c, b2 = S0[j].c, dx = a[0] - b2[0], dy = a[1] - b2[1], l = Math.hypot(dx, dy) || 1; return [a[0] + dx / l * S0[i].hw * .5, a[1] + dy / l * S0[i].hw * .5]; };
-    const ring = [tip(0, 1), ...R, tip(n - 1, n - 2), ...Lf.reverse()], m = ring.length, mid = (i, j) => [(ring[i][0] + ring[j][0]) / 2, (ring[i][1] + ring[j][1]) / 2];
-    let p = `M${F(mid(m - 1, 0)[0])} ${F(mid(m - 1, 0)[1])}`; for (let i = 0; i < m; i++) { const q = mid(i, (i + 1) % m); p += `Q${F(ring[i][0])} ${F(ring[i][1])} ${F(q[0])} ${F(q[1])}`; } return p + 'Z'; };
-  /* сечения вдоль кости A→B: [доля длины, полуширина, полуглубина, вынос в сторону, вынос вперёд] */
-  const secs = (A, Bq, sd, prof, lat = [1, 0, 0], fwd = [0, 0, 1]) => prof.map(q => ({c: P(add(add(add(A, sub(Bq, A), q[0]), lat, (q[3] || 0) * sd), fwd, q[4] || 0)), hw: wide(q[1], q[2]) * u}));
-  const dot = (C, w, d) => { const c = P(C), r = wide(w, d) * u; return `M${F(c[0] - r)} ${F(c[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; };
-  const THI = [[0, 8.8, 9.8, .5], [.22, 9.1, 10.1, .8], [.5, 8.2, 9.2, .6], [.78, 6.7, 7.4, .2], [1, 5.9, 6.5]];
-  const SHN = [[0, 5.9, 6.6], [.14, 5.6, 6.3], [.34, 6.5, 7.8, .6, -1.7], [.6, 4.9, 5.6, .2, -.9], [.86, 3.5, 4], [1, 3.3, 3.8]];
-  const UPA = [[0, 6.7, 7.3, 1], [.2, 6.6, 7.2, .9], [.5, 5.7, 6.5, .3, .5], [.82, 4.7, 5.1], [1, 4.5, 4.8]];
-  const FOA = [[0, 4.5, 4.8], [.2, 5.2, 5, .3], [.55, 4.2, 4], [.88, 3.05, 2.7], [1, 2.9, 2.5]];
-  const HND = [[0, 2.1, 2.9], [.4, 2.3, 4.1], [.8, 2, 3.4], [1, 1.5, 2.2]];
-  const TOR = [[-.15, 6.5, 8.2], [-.05, 14.4, 10.4, 0, -2], [.08, 14.9, 10.6, 0, -2.2], [.22, 13.6, 10, 0, -.6], [.36, 12.9, 9.4], [.5, 15, 11, 0, 1.2], [.66, 18.3, 12.6, 0, 2.2], [.8, 20, 11.6, 0, 1], [.9, 18.2, 9.6], [.97, 11, 7.5], [1.04, 6.4, 6.5]];
-  const HED = [[0, 6, 7, 0, 2], [.14, 7.6, 8.9, 0, 1.4], [.4, 8.9, 10.3, 0, .3], [.66, 9, 10.8, 0, -.5], [.86, 8.5, 10.3, 0, -.5], [.97, 7, 8.6, 0, -.3], [1.02, 5, 6.2]];
-  const draw = (J, hands, nod = 0, rk = 0) => { const d = [], {hipC, up, fw} = J;
-    for (const g of J.legs) { const sd = g.sd, heel = [g.ank[0], 3.4 + J.lift * 1.25, -6.5], toe = [g.ank[0] + sd * 1.5, 2.9, 16.5];
-      d.push(tube(secs(g.hip, g.kn, sd, THI)), tube(secs(g.kn, g.ank, sd, SHN)), dot(g.hip, 8.6, 9.6), dot(g.kn, 5.9, 6.6), dot(g.ank, 3.3, 3.8), cap(heel, toe, 3.2, 2.6), dot(add(toe, [0, 0, -3]), 3.9, 2.8)); }
-    d.push(tube(secs(hipC, add(hipC, up, SPINE), 1, TOR, [1, 0, 0], fw)));
-    const hup = nrm(add(add(up, [0, 1, 0], .8), fw, .35 * nod)), hb = add(add(J.neck, up, 1.5), hup, 2.5), ht = add(hb, hup, 23.5);
-    d.push(tube(secs(add(J.neck, up, -4), add(hb, hup, 6), 1, [[0, 6.4, 6.6], [.5, 5.7, 6.2], [1, 5.6, 6.2]])), tube(secs(hb, ht, 1, HED, [1, 0, 0], fw)));
-    hands.forEach((hd, i) => { const sd = i ? 1 : -1, S0 = J.sh[i]; let v = sub(hd, S0), dl = len(v); const mx = UP + FORE - .15; if (dl > mx) { hd = add(S0, v, mx / dl); v = sub(hd, S0); dl = mx; }
-      const dir = nrm(v), aa = (UP * UP - FORE * FORE + dl * dl) / (2 * dl), hh = Math.sqrt(Math.max(0, UP * UP - aa * aa)), pref = [sd * L(.7, .45, rk), L(-.25, -1, rk), L(-1, .7, rk)], dt = pref[0] * dir[0] + pref[1] * dir[1] + pref[2] * dir[2], bd = nrm(sub(pref, [dir[0] * dt, dir[1] * dt, dir[2] * dt])), el = add(add(S0, dir, aa), bd, hh);
-      d.push(tube(secs(S0, el, sd, UPA)), tube(secs(el, hd, sd, FOA)), tube(secs(hd, add(hd, nrm(sub(hd, el)), 10.5), sd, HND)), dot(S0, 6.9, 7.4), dot(el, 4.6, 4.9), dot(hd, 2.9, 2.6)); const g = P(hd); set(grips[i], {cx: F(g[0]), cy: F(g[1])}); });
-    for (const Ly of layers) for (let i = 0; i < NP; i++) Ly[i].setAttribute('d', d[i] || '');
-    set(grad, {y1: F(P(ht)[1]), y2: fy}); };
   /* гриф: стержень вдоль оси x, блины — диски. В профиль блин виден кругом, спереди — узкой пластиной, как в шапке. k = 1 — точные размеры шапки */
   const HL = 96, RB = 18, RS = 12;
   const drawBar = (p, k) => { const c = P(p), x = L(c[0], tx, k), y = c[1];
@@ -1811,7 +1915,7 @@ function intro(force) {
   const REL = (() => { const J = body(0, -5.5, 8, 1.9); return [0, J.sh[0][1] + UP + FORE - 2, 0]; })();
   const frame = now => { if (done) return; if (!t0) t0 = now; const t = now - t0;
     /* камера: первый подъём виден в профиль, обход идёт через замок и второй присед, к пружине взгляд строго спереди */
-    const th = 90 * (1 - io(seg(t, T.up1 - 220, T.d2 - 60))) * D; cs = Math.cos(th); sn = Math.sin(th); env(t / 1000);
+    const th = 90 * (1 - io(seg(t, T.up1 - 220, T.d2 - 60))) * D; cs = E.cs = Math.cos(th); sn = E.sn = Math.sin(th); env(t / 1000);
     let k = 0, bp, held = 1, nod = 0, rk = 1, J, hands;
     if (t < T.in) { const q = seg(t, 0, T.in); J = body(1 + .025 * bump(q), SQ + 1.5 * bump(q), 0, -.6 * bump(q)); bp = rack(J); nod = .1; }                                   /* сидит в приседе, собирается */
     else if (t < T.up1) { const q = seg(t, T.in, T.up1), e = io(q); J = body(1 - e, SQ * (1 - io(seg(q, .1, 1))) + 5 * bump(seg(q, 0, .6)), 0); bp = rack(J); nod = .1 * (1 - q); }   /* первый подъём: из ямы чуть наклон, затем выпрямление */
