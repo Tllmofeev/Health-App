@@ -98,6 +98,8 @@ h2{font-size:15px;font-weight:700;line-height:1.2}
 .chips button{flex:none;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:19px;font-size:13px;color:var(--soft)}
 .chips .newt{border-style:dashed;color:var(--li)}
 .chips button[aria-pressed=true]{background:var(--li);border-color:var(--li);color:var(--on);font-weight:600}
+.skip .row{opacity:.5}
+.chips button.sug{border-color:var(--li);color:var(--li);font-weight:600}
 h3{font:500 10px "Unbounded",sans-serif;text-transform:uppercase;color:var(--li);margin:18px 0 2px}
 .note{margin:2px 0 0;color:var(--soft);font-size:13px}
 ul{list-style:none;margin:0;padding:0}
@@ -292,6 +294,11 @@ i.q3{background:var(--bad);border-color:var(--bad)}
 /* iPhone увеличивает экран при вводе в поле со шрифтом мельче 16px, поэтому у всех полей ровно 16px */
 input,textarea,select{font-size:16px!important}
 .txt em{font-style:normal;font-weight:500;font-size:11px;color:var(--li);border:1px solid var(--line);border-radius:9px;padding:1px 7px;margin-left:8px;white-space:nowrap;vertical-align:2px;text-decoration:none;display:inline-block}
+#l-list{list-style:none;margin:10px 0 0;padding:0;max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#l-list label{display:flex;align-items:flex-start;gap:12px;margin:0;padding:11px 0;border-top:1px solid var(--line);color:var(--ink);font-size:15px;font-weight:600;line-height:1.25}
+#l-list li:first-child label{border:0}
+#l-list input{width:22px;height:22px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--li2)}
+#l-list small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--soft)}
 dialog .optl{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;color:var(--ink);font-size:14px}
 dialog .optl input{width:22px;height:22px;flex:none;padding:0;accent-color:var(--li2)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -456,6 +463,12 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 "Golos Text",system-ui,sa
   <ul id="h-list"></ul>
   <div class="acts"><button id="h-no">Закрыть</button></div>
 </dialog>
+<dialog id="lib" aria-labelledby="l-h">
+  <h2 id="l-h">Упражнения из истории</h2>
+  <p class="note" id="l-n">Отметьте нужные. Прошлые повторы, веса и время подставятся сами при отметке.</p>
+  <ul id="l-list"></ul>
+  <div class="acts"><button id="l-no">Отмена</button><button id="l-ok">Добавить</button></div>
+</dialog>
 <dialog id="nm" aria-labelledby="n-h">
   <h2 id="n-h"></h2>
   <label for="n-t">Название</label><input id="n-t" maxlength="30">
@@ -548,13 +561,25 @@ const say = t => { $('#save').textContent = t; };
 let cur = today(), opened = cur, editing = false, remote = null;
 const wd = d => ((parse(d).getDay() + 6) % 7) + 1;
 /* день с учётом расписания: если вид тренировки или «без зала» не выбраны вручную, они берутся из расписания программы */
+/* что за день в зале. Порядок: явный выбор пользователя — расписание по дням недели — уже сделанные отметки — иначе «не выбрано».
+   «Не выбрано» (none) считается как день без зала: в шапке нет «0 из 9», день не тянет серию вниз, а на вкладке «Зал» предлагается выбор */
 function eff(m, P, d) {
+  if (m.rest === true) return m;
+  if (m.w && P.workouts.some(w => w.id === m.w)) return m;
   const plan = (P.week || {})[wd(d)];
-  if (!plan || (m.rest !== undefined && m.w)) return m;
-  const o = {...m};
-  if (o.rest === undefined && plan === 'rest') o.rest = true;
-  if (!o.w && plan !== 'rest' && o.rest === undefined) o.w = plan;
-  return o;
+  if (m.rest === undefined && plan === 'rest') return {...m, rest: true};
+  if (plan && plan !== 'rest' && P.workouts.some(w => w.id === plan)) return {...m, w: plan};
+  const keys = Object.keys(m), hit = P.workouts.find(w => w.groups.some(g => g.items.some(it => m[it.id] === true || keys.some(k => m[k] === true && k.startsWith(it.id + '-')))));
+  if (hit) return {...m, w: hit.id};
+  if (m.t0 && P.workouts[0]) return {...m, w: P.workouts[0].id};
+  return {...m, rest: true, none: true};
+}
+/* подсказка, какую тренировку выбрать: следующая по очереди после последней сделанной */
+function nextUp(P, d) {
+  if (!P.workouts.length) return '';
+  for (const k of Object.keys(S.days).filter(k => k < d).sort().reverse()) { const PP = progOf(k), m = eff(S.days[k], PP, k); if (m.rest) continue; const g = workout(m, PP); if (!frac(g.groups.flatMap(x => x.items), m)) continue;
+    const i = P.workouts.findIndex(w => w.id === g.id); return P.workouts[(i + 1) % P.workouts.length].id; }
+  return P.workouts[0].id;
 }
 const marks = () => eff(S.days[cur] || {}, progOf(cur), cur);
 const progOf = d => S.progs[(S.days[d]||{}).p] || S.progs[S.cur];
@@ -669,10 +694,12 @@ function session() {
 
 function item(part, it, m, force) {
   const ls = labels(it, m), id = esc(it.id), on = isOn(it, m), has = ls.length > 0;
-  const open = has && (force || !on || openId === it.id || selId === it.id);
+  /* тренировка завершена, а упражнение «по желанию» не сделано: оно сворачивается и гаснет, но его по-прежнему можно отметить */
+  const skip = part === 'gym' && it.opt && !on && !!m.t1 && !editing;
+  const open = has && (force || (!on && !skip) || openId === it.id || selId === it.id);
   const tag = has ? `button class="txt" data-o="${id}" aria-expanded="${open}"` : `label class="txt" for="c-${id}"`;
-  let h = `<li id="li-${id}" class="${on ? 'done' : ''}"><div class="row"><input type="checkbox" id="c-${id}" data-i="${id}" aria-label="${esc(it.t)}"${on ? ' checked' : ''}>` +
-    `<${tag}><b>${esc(it.t)}${it.opt ? '<em>по желанию</em>' : ''}</b><span>${esc(has && on && !open ? factLine(it, m) : it.d)}</span></${has ? 'button' : 'label'}></div>`;
+  let h = `<li id="li-${id}" class="${on ? 'done' : skip ? 'skip' : ''}"><div class="row"><input type="checkbox" id="c-${id}" data-i="${id}" aria-label="${esc(it.t)}"${on ? ' checked' : ''}>` +
+    `<${tag}><b>${esc(it.t)}${it.opt ? '<em>по желанию</em>' : ''}</b><span>${esc(skip && !open ? 'Пропущено. Можно отметить, если всё же сделали' : has && on && !open ? factLine(it, m) : it.d)}</span></${has ? 'button' : 'label'}></div>`;
   if (open) {
     const lt = lastTime(it);
     if (lt) h += `<p class="last">Прошлый раз, ${esc(lt)}</p>`;
@@ -696,7 +723,7 @@ function item(part, it, m, force) {
     h += `<div class="rate" role="group" aria-label="Оценка: ${esc(it.t)}"><button data-q="1" data-i="${id}" aria-pressed="${q === 1}">Полезно</button><button data-q="2" data-i="${id}" aria-pressed="${q === 2}">Так себе</button><button data-q="3" data-i="${id}" aria-pressed="${q === 3}">Вредно</button></div>`; }
   return h + `<button class="ed" data-e="${id}">Изменить</button></li>`;
 }
-const plain = (part, items, m, gi) => '<ul>' + items.map(it => item(part, it, m)).join('') + '</ul>' + `<button class="ed add" data-a="${part}:${gi}">Добавить пункт</button>`;
+const plain = (part, items, m, gi) => '<ul>' + items.map(it => item(part, it, m)).join('') + '</ul>' + `<button class="ed add" data-a="${part}:${gi}">Добавить пункт</button>` + (part === 'gym' ? `<button class="ed add" data-lib="${gi}">Из истории</button>` : '');
 
 /* Якорь: кнопка, которую только что нажали. После перерисовки страница подкручивается так,
    чтобы она осталась под пальцем, даже если выше что-то свернулось или раскрылось. */
@@ -727,10 +754,13 @@ function build() {
   if (!isToday) editing = false;
   const gym = m.rest ? [] : w.groups.flatMap(g => g.items.map(it => ({part:'gym', it, g})));
   shown = [...gym, ...P.food.map(it => ({part:'food', it, g:{items:P.food}})), ...P.day.map(it => ({part:'day', it, g:{items:P.day}}))];
-  $('#types').innerHTML = P.workouts.map(x => `<button data-w="${esc(x.id)}" aria-pressed="${!m.rest && x.id === w.id}">${esc(x.name)}</button>`).join('') +
-    `<button data-w="" aria-pressed="${!!m.rest}">Без зала</button>` + (isToday ? '<button data-new="1" class="newt">+ Новая</button>' : '');
+  const sug = m.none && cur >= today() ? nextUp(P, cur) : '', sugW = P.workouts.find(x => x.id === sug);
+  $('#types').innerHTML = P.workouts.map(x => `<button data-w="${esc(x.id)}" class="${x.id === sug ? 'sug' : ''}" aria-pressed="${!m.rest && x.id === w.id}">${esc(x.name)}</button>`).join('') +
+    `<button data-w="" aria-pressed="${!!m.rest && !m.none}">Без зала</button>` + (isToday ? '<button data-new="1" class="newt">+ Новая</button>' : '');
   $('#gym-off').hidden = !m.rest;
-  if (m.rest) {
+  if (m.none) $('#gym-off').textContent = isToday ? 'Тренировка на сегодня не выбрана. Нажмите нужную выше' + (sugW && P.workouts.length > 1 ? `: по очереди сейчас «${sugW.name}».` : '.') + ' Если зала сегодня нет, выберите «Без зала».'
+    : cur > today() ? 'На этот день ничего не запланировано. Тренировку можно выбрать заранее или оставить как есть: в счёт дня зал пока не идёт.' : 'В этот день зал не отмечен. День посчитан как день без зала.';
+  else if (m.rest) {
     let nx = '';
     for (let n = 1; n <= 14 && !nx; n++) { const d = shift(cur, n), pl = (P.week || {})[wd(d)], x = pl && pl !== 'rest' && P.workouts.find(q => q.id === pl); if (x) nx = ` Следующая тренировка: ${parse(d).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'})}, «${x.name}».`; }
     $('#gym-off').textContent = 'День без зала. Остаются питание, шаги и сон.' + nx;
@@ -775,6 +805,7 @@ function build() {
     z.setAttribute('aria-label', z.dataset.tab === 'gym' ? `Зал: ${a} из ${b}` : z.dataset.tab === 'food' ? `Питание: ${a} из ${b}` : `День: ${a} из ${b}`);
     $('#r-'+p).style.width = (b ? a/b*100 : 0).toFixed(1) + '%';
   }
+  if (marks().none && cur >= today()) { const z = $('#z-gym'); z.hidden = false; z.style.flex = '4 0 auto'; z.classList.remove('full'); $('#rv-gym').textContent = '—'; z.setAttribute('aria-label', 'Зал: тренировка не выбрана'); }
   const all = shown.filter(x => !x.it.opt).length, bell = $('#bell'), was = bell.classList.contains('all'), full = !!all && done === all;
   bell.classList.toggle('some', done > 0); bell.classList.toggle('all', full);
   if (full && !was && !first) { bell.classList.remove('cheer'); void bell.offsetWidth; bell.classList.add('cheer'); }
@@ -809,10 +840,11 @@ function stats() {
   const left = shown.filter(x => !x.it.opt && !isOn(x.it, m)), by = p => left.filter(x => x.part === p), food = by('food'), gym = by('gym');
   const running = m.t0 && !m.t1, first1 = P.food[0] && food.find(x => x.it.id === P.food[0].id);
   const nx = running && gym[0] ? gym[0] : first1 || gym[0] || food[0] || by('day')[0];
-  const w = workout(m, P), sub = m.rest ? 'День отдыха' : 'Тренировка «' + w.name + '»' + (m.t1 > m.t0 ? ' · ' + span(m.t1 - m.t0) : running ? ' · идёт' : '');
+  const w = workout(m, P), sub = m.none ? (isT ? 'Тренировка не выбрана' : cur > t ? 'Зал не запланирован' : 'Зал не отмечен') : m.rest ? 'День отдыха' : 'Тренировка «' + w.name + '»' + (m.t1 > m.t0 ? ' · ' + span(m.t1 - m.t0) : running ? ' · идёт' : '');
   const tabOf = {gym:'gym', food:'food', day:'rest'}, total = shown.filter(x => !x.it.opt).length;
-  $('#hm-now').innerHTML = `<p class="t">${isT ? 'Сегодня' : esc(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}).replace(/^./, c => c.toUpperCase()))}</p><p class="s">${esc(sub)}</p>` + (m.rest ? '<p class="r">Отдых — часть программы. День идёт в серию по питанию и пунктам дня.</p>' : '') +
-    (!total ? '' : !left.length ? `<button class="go done" data-open="gym"><span>День закрыт полностью</span></button>`
+  $('#hm-now').innerHTML = `<p class="t">${isT ? 'Сегодня' : esc(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}).replace(/^./, c => c.toUpperCase()))}</p><p class="s">${esc(sub)}</p>` + (m.rest && !m.none ? '<p class="r">Отдых — часть программы. День идёт в серию по питанию и пунктам дня.</p>' : '') +
+    (!total ? '' : isT && m.none && !first1 ? `<button class="go" data-open="gym"><span><small>Дальше</small>Выбрать тренировку</span></button>`
+      : !left.length ? `<button class="go done" data-open="gym"><span>День закрыт полностью</span></button>`
       : isT ? `<button class="go" data-open="${tabOf[nx.part]}"><span><small>Дальше</small>${esc(nx.it.t)}</span></button>`
       : `<button class="go plain" data-open="gym"><span><small>Не сделано: ${left.length} из ${total}</small>Открыть этот день</span></button>`);
   /* неделя: столбик — доля выполненного, точка — день тренировки */
@@ -980,7 +1012,7 @@ $('#t-stop').addEventListener('click', stop);
 
 /* ---------- Нажатия ---------- */
 /* отметка в зале сама запускает тренировку, если её не начали кнопкой */
-const stamp = patch => { const m = marks(); if (cur === today() && !m.t0) patch.t0 = Date.now(); return patch; };
+const stamp = patch => { const m = marks(); if (cur === today() && !m.t0) patch.t0 = Date.now(); if (!(S.days[cur] || {}).w && m.w) { patch.w = m.w; patch.rest = false; } return patch; };
 function click() {
   if (!UI.sound || !ac) return;
   try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 1320; g.gain.value = .08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .05); } catch {}
@@ -995,6 +1027,9 @@ $('#main').addEventListener('change', e => {
   if (!on && (marks().f || {})[i]) { const fs = {...marks().f}; delete fs[i]; patch.f = fs; }
   if (!on && (marks().q || {})[i]) { const q = {...marks().q}; delete q[i]; patch.q = q; }
   if (on && x.part === 'gym') stamp(patch);
+  if (on && !ids.length && planMin(x.it) !== null && !(marks().f || {})[i]) {      /* время кардио — как в прошлый раз */
+    const pd = Object.keys(S.days).filter(d => d < cur).sort().reverse().find(d => S.days[d][i] && (S.days[d].f || {})[i]), lm = pd ? S.days[pd].f[i].r : 0;
+    if (lm && lm !== planMin(x.it)) patch.f = {...(marks().f || {}), [i]: {r: lm, w: 0}}; }
   if (on) { arm(); click(); }
   selId = null;
   mark(patch);
@@ -1178,6 +1213,7 @@ $('#edit2').addEventListener('click', () => { editing = !editing; build(); });
 $('#b-meal').addEventListener('click', () => askName('meal'));
 $('#main').addEventListener('click', e => {
   const b = e.target.closest('.ed'); if (!b) return;
+  if (b.dataset.lib !== undefined) return openLib(+b.dataset.lib);
   if (b.dataset.e) target = {id: b.dataset.e};
   else { const [part, gi] = b.dataset.a.split(':'); target = {id: null, part, gi: +gi}; }
   const x = target.id && shown.find(x => x.it.id === target.id), it = x ? x.it : {};
@@ -1328,7 +1364,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.16';
+const APP_V = '2.17';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1435,12 +1471,36 @@ $('#plan').addEventListener('click', async e => {
   askName(b.dataset.wk);
 });
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+/* все упражнения, которые когда-либо были в программе, с последним результатом. Упражнение сохраняет свой номер,
+   поэтому в новой тренировке у него та же история: «прошлый раз», рекорды и подстановка повторов, веса и времени */
+function lastUse(it) {
+  for (const d of Object.keys(S.days).filter(d => d <= today()).sort().reverse()) { const m = S.days[d], l = (it.sets || []).length ? factLine(it, m) : m[it.id] ? (planMin(it) !== null ? doneMin(it, m) + '\u00a0мин' : 'сделано') : ''; if (l) return {d, l}; }
+  return null;
+}
+function library(w) {
+  const have = new Set(w.groups.flatMap(g => g.items.map(i => i.id))), all = new Map();
+  for (const pid of Object.keys(S.progs).filter(k => k !== S.cur).concat(S.cur)) for (const wk of (S.progs[pid] || {}).workouts || []) for (const g of wk.groups) for (const it of g.items) all.set(it.id, it);
+  return [...all.values()].filter(it => !have.has(it.id)).map(it => ({it, last: lastUse(it)})).sort((a, b) => (a.last ? a.last.d : '') > (b.last ? b.last.d : '') ? -1 : (a.last ? a.last.d : '') < (b.last ? b.last.d : '') ? 1 : 0);
+}
+let libGi = 0, libSet = [];
+function openLib(gi) {
+  const w = workout(marks(), progOf(cur)); libSet = library(w); libGi = gi;
+  if (!libSet.length) return say('В истории нет других упражнений');
+  $('#l-list').innerHTML = libSet.map((x, i) => `<li><label><input type="checkbox" data-n="${i}"><span>${esc(x.it.t)}<small>${x.last ? esc(parse(x.last.d).toLocaleDateString('ru-RU', {day:'numeric', month:'short'}) + ': ' + x.last.l) : 'ещё не выполнялось'}${x.it.d ? '<br>' + esc(x.it.d) : ''}</small></span></label></li>`).join('');
+  $('#lib').showModal();
+}
+$('#l-no').addEventListener('click', () => $('#lib').close());
+$('#l-ok').addEventListener('click', () => {
+  const pick = [...document.querySelectorAll('#l-list input:checked')].map(c => libSet[+c.dataset.n].it); $('#lib').close(); if (!pick.length) return;
+  change((l, lf, P, w) => { const g = w.groups[libGi] || w.groups[0] || (w.groups.push({h:'Упражнения', items:[]}), w.groups[0]); for (const it of pick) if (!w.groups.some(q => q.items.some(z => z.id === it.id))) g.items.push(clone(it)); });
+  say('Добавлено упражнений: ' + pick.length);
+});
 function askName(mode) {
   const P = progOf(cur), w = workout(marks(), P);
   nameMode = mode;
   $('#n-h').textContent = nameMode === 'meal' ? 'Новый приём пищи' : nameMode === 'new' ? 'Новая тренировка' : 'Название тренировки';
   $('#n-cl').hidden = mode !== 'new'; $('#n-copy').checked = true;
-  $('#n-ct').textContent = 'Скопировать упражнения из «' + w.name + '»';
+  $('#n-ct').textContent = 'Скопировать упражнения из «' + w.name + '». Без галочки — выбрать из истории';
   const free = ROMAN.find(n => !P.workouts.some(x => x.name === n)) || '';
   $('#n-t').value = nameMode === 'meal' ? '' : nameMode === 'new' ? free : w.name;
   $('#nm').showModal();
@@ -1457,7 +1517,7 @@ $('#n-ok').addEventListener('click', () => {
   const copy = $('#n-copy').checked;
   change((l, lf, P, w) => { if (nameMode === 'ren') w.name = name; else { const c = copy ? clone(w) : {groups:[{h:'Упражнения', items:[]}]}; c.id = id = 'w' + Date.now().toString(36); c.name = name; P.workouts.push(c); } });
   $('#nm').close();
-  if (id) { if (!copy) editing = true; mark({w: id, rest: false}); }
+  if (id) { if (!copy) editing = true; mark({w: id, rest: false}); if (!copy) openLib(0); }      /* пустую тренировку сразу предлагаем собрать из истории */
 });
 
 /* выгрузка всей истории: книга Excel/Numbers из четырёх листов. Собирается прямо в телефоне, без сторонних библиотек */
