@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-he
 <body>
 <div id="intro" aria-hidden="true"><svg></svg></div>
 <style>
-/* заставка: человечек поднимает штангу и забрасывает её в шапку */
+/* заставка: значок приложения превращается в гриф и встаёт в шапку */
 #intro{position:fixed;inset:0;z-index:50;background:var(--bg);touch-action:none}
 #intro svg{display:block;width:100%;height:100%}
 .nointro #intro{display:none}
@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.9.7';
+const APP_V = '2.10';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1599,7 +1599,8 @@ $('#b-upd').addEventListener('click', async () => {
 });
 
 
-/* заставка при запуске: присед, второй присед, бросок — гриф встаёт в шапку, от него расходятся волны и проявляются участки.
+/* заставка при запуске: буква H со значка приложения дважды «приседает», в прыжке её стойки расходятся — и она становится грифом,
+   который встаёт в шапку ровно в размер шкалы; от него расходятся волны и проявляются участки.
    Нажатие пропускает. Не показывается, если идёт тренировка, включено «Уменьшение движения» или заставка выключена в «Данных» */
 function intro(force) {
   const box = $('#intro'), svg = box.querySelector('svg'), root = document.documentElement, bell = $('#bell'), NSV = 'http://www.w3.org/2000/svg';
@@ -1607,56 +1608,31 @@ function intro(force) {
   const m0 = S.days[today()] || {};
   if (!force && (UI.noIntro || locked || (m0.t0 && !m0.t1) || matchMedia('(prefers-reduced-motion:reduce)').matches)) return off();
   root.classList.remove('nointro'); box.style.display = ''; box.style.background = ''; box.style.pointerEvents = '';
-  const W = innerWidth, H = innerHeight, B = bell.getBoundingClientRect(), u = Math.min(1.9, B.width / 226), cx = W / 2, fy = Math.round(H * .66);
+  const W = innerWidth, H = innerHeight, B = bell.getBoundingClientRect(), v = Math.min(2.1, W / 215), cx = W / 2, fy = Math.round(H * .64);
   const mk = (tag, at, into) => { const e = document.createElementNS(NSV, tag); for (const k in at) e.setAttribute(k, at[k]); (into || svg).append(e); return e; }, set = (e, at) => { for (const k in at) e.setAttribute(k, at[k]); };
-  const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)', dark = UI.light ? '#fff' : '#17112b';
+  const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = `<defs><linearGradient id="ig"><stop offset="0" stop-color="var(--li)" stop-opacity="0"/><stop offset=".5" stop-color="var(--li)" stop-opacity=".75"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><radialGradient id="ir"><stop offset="0" stop-color="var(--li2)" stop-opacity=".36"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient><linearGradient id="ib" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>`;
   const grad = svg.querySelector('#ib'), scene = mk('g', {});
-  const glow = mk('ellipse', {cx, cy: fy, rx: W * .46, ry: 34 * u, fill: 'url(#ir)'}, scene), pulse = mk('ellipse', {cx, cy: fy, rx: 60 * u, ry: 9 * u, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, opacity: 0}, scene);
+  const glow = mk('ellipse', {cx, cy: fy, rx: W * .46, ry: 30 * v, fill: 'url(#ir)'}, scene), pulse = mk('ellipse', {cx, cy: fy, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, opacity: 0}, scene), shadow = mk('ellipse', {cx, cy: fy + 2, fill: 'var(--li2)', opacity: .3}, scene);
   mk('rect', {x: W * .06, y: fy, width: W * .88, height: 1.5, fill: 'url(#ig)'}, scene);
-  /* герой: собранный силач — тело клином, широкие плечи, лицо из двух прищуренных глаз и прямой линии рта, без детских деталей */
-  const shadow = mk('ellipse', {cx, cy: fy + 2, fill: 'var(--li2)', opacity: .28}, scene);
-  const limbAt = {fill: 'none', stroke: low, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'};
-  const legs = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 12 * u}, scene)), feet = [-1, 1].map(() => mk('ellipse', {fill: 'var(--li)'}, scene));
-  const halo = mk('path', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 14 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .1 : .14}, scene), body = mk('path', {fill: 'url(#ib)'}, scene);
-  const eyes = [-1, 1].map(() => mk('path', {fill: 'none', stroke: dark, 'stroke-width': 3.4 * u, 'stroke-linecap': 'round'}, scene)), mouth = mk('path', {fill: 'none', stroke: dark, 'stroke-width': 2.2 * u, 'stroke-linecap': 'round'}, scene);
-  const arms = [-1, 1].map(() => mk('path', {...limbAt, 'stroke-width': 11 * u}, scene));
   const trail = [0, 1, 2].map(() => mk('rect', {fill: 'var(--li2)', opacity: 0}));
-  const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, sparks = Array.from({length: 12}, () => mk('circle', {fill: top, opacity: 0}));
+  const rnd = (i, k) => { const q = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return q - Math.floor(q); }, sparks = Array.from({length: 12}, () => mk('circle', {fill: top, opacity: 0}));
   const rings = [0, 1, 2].map(() => mk('rect', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 2, opacity: 0}));
-  const bar = mk('g', {}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, bar)), handsG = mk('g', {}), hands = [-1, 1].map(() => mk('circle', {r: 7 * u, fill: top, stroke: low, 'stroke-width': 1.4 * u}, handsG));
+  /* пять частей: блин, малый блин, перекладина, малый блин, блин. Два слоя: цвета шапки снизу, перелив значка сверху — он тает в полёте */
+  const base = mk('g', {}), shine = mk('g', {fill: 'url(#ib)'}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, base)), sp = [0, 1, 2, 3, 4].map(() => mk('rect', {}, shine));
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k;
-  /* гриф: k = 0 — размеры в сцене, k = 1 — точные размеры шапки */
-  const barW = k => L(Math.min(190 * u, B.width), B.width, k);
-  const drawBar = (x, y, k) => { const w = barW(k), pw = L(6.5 * u, 7, k), ph = L(34 * u, 32, k), sw = L(4.5 * u, 5, k), sh = L(21 * u, 20, k), gap = L(3 * u, 3, k), t = L(5.5 * u, 9, k), l = x - w / 2;
-    set(bp[0], {x: F(l), y: F(y - ph / 2), width: pw, height: ph, rx: pw / 2}); set(bp[1], {x: F(l + pw + gap), y: F(y - sh / 2), width: sw, height: sh, rx: sw / 2});
-    set(bp[4], {x: F(l + w - pw), y: F(y - ph / 2), width: pw, height: ph, rx: pw / 2}); set(bp[3], {x: F(l + w - pw - gap - sw), y: F(y - sh / 2), width: sw, height: sh, rx: sw / 2});
-    const rl = l + pw + sw + gap * 2 + k; set(bp[2], {x: F(rl), y: F(y - t / 2), width: F(w - 2 * (rl - l)), height: t, rx: t / 2}); };
-  /* размеры тела по облику: ширина плеч, ширина низа, высота */
-  const BW = 72 * u, BL = 42 * u, BH = 74 * u, LEG = 24 * u;
-  /* геометрия позы: s — присед 0…1, up — отрыв от пола, e — вытянутость (+) или сплющенность (−) */
-  const geo = (s, up, e) => { const sq = 1 - .13 * s + e * .6, h = BH * sq, wk = 1 / Math.sqrt(sq), leg = L(LEG, 8 * u, s), cy = fy - up - leg - h / 2; return {h, wt: BW * wk, wb: BL * wk * (1 + .1 * s), leg, cy, topY: cy - h / 2, botY: cy + h / 2}; };
-  const sideOf = (s, up, e) => { const g = geo(s, up, e); return g.cy + g.h * .22; }, hangOf = (s, up, e) => { const g = geo(s, up, e); return Math.min(floorBar, g.cy + g.h * .3); }, topOf = (s, up, e) => geo(s, up, e).topY - 26 * u;
-  /* лицо: 0 обычное, 1 зажмурился от усилия, 2 удивлён, 3 доволен; look — куда смотрит (−1 вверх … 1 вниз); blink 0…1 */
-  const pose = (s, up, e, handX, handY, face, look, blink) => { const g = geo(s, up, e), {cy, h, wt, wb, topY, botY} = g, rt = Math.min(wt, h) * .3, rb = Math.min(wb, h) * .3;
-    const d = `M${F(cx - wt / 2 + rt)} ${F(topY)}H${F(cx + wt / 2 - rt)}Q${F(cx + wt / 2)} ${F(topY)} ${F(cx + wt / 2)} ${F(topY + rt)}L${F(cx + wb / 2)} ${F(botY - rb)}Q${F(cx + wb / 2)} ${F(botY)} ${F(cx + wb / 2 - rb)} ${F(botY)}H${F(cx - wb / 2 + rb)}Q${F(cx - wb / 2)} ${F(botY)} ${F(cx - wb / 2)} ${F(botY - rb)}L${F(cx - wt / 2)} ${F(topY + rt)}Q${F(cx - wt / 2)} ${F(topY)} ${F(cx - wt / 2 + rt)} ${F(topY)}Z`;
-    body.setAttribute('d', d); halo.setAttribute('d', d); set(grad, {y1: F(topY), y2: F(botY + 6 * u)});
-    set(shadow, {rx: F((wb * .62 + 10 * u) * (1 - Math.min(.5, up / (40 * u)))), ry: F(4.5 * u * (1 - Math.min(.5, up / (40 * u))))});
-    [-1, 1].forEach((sd, i) => { const hipX = cx + sd * wb * .24, footX = cx + sd * (wb * .27 + 9 * u * s), footY = fy - up - 3 * u;
-      legs[i].setAttribute('d', `M${F(hipX)} ${F(botY - 4 * u)}Q${F(footX + sd * 7 * u * s)} ${F((botY + footY) / 2)} ${F(footX)} ${F(footY)}`); set(feet[i], {cx: F(footX + sd * 4 * u), cy: F(footY + .5 * u), rx: F(8.5 * u), ry: F(4.2 * u)});
-      const shX = cx + sd * (wt / 2 - 5 * u), shY = cy - h * .14, hx = cx + sd * handX, dx = hx - shX, dy = handY - shY, bend = Math.max(0, 1 - Math.hypot(dx, dy) / (44 * u));
-      arms[i].setAttribute('d', `M${F(shX)} ${F(shY)}Q${F((shX + hx) / 2 + sd * (10 + 16 * bend) * u)} ${F((shY + handY) / 2 + (dy < 0 ? -4 : 6) * u * (1 + bend))} ${F(hx)} ${F(handY)}`); set(hands[i], {cx: F(hx), cy: F(handY)});
-      /* глаза: короткие наклонные штрихи, взгляд исподлобья. face: 0 собран, 1 усилие (сильнее прищур), 2 рывок (глаза шире), 3 спокоен */
-      const ex = cx + sd * wt * .15, ey = cy - h * .2 + look * 2 * u, w2 = (face === 1 ? 3.4 : 4.2) * u, tilt = [1.5, 3.2, .4, 0][face] * u, open = face === 2 ? 1.6 * u : 0;
-      eyes[i].setAttribute('d', `M${F(ex - sd * w2)} ${F(ey + tilt)}L${F(ex + sd * w2)} ${F(ey - tilt)}` + (open ? `M${F(ex - sd * w2 * .2)} ${F(ey + open)}h.01` : '')); });
-    const my = cy - h * .02 + look * 1.2 * u, mw = [4.5, 6.5, 3, 5][face] * u;
-    mouth.setAttribute('d', face === 3 ? `M${F(cx - mw)} ${F(my)}Q${F(cx + mw * .3)} ${F(my + 1.6 * u)} ${F(cx + mw)} ${F(my - 1.2 * u)}` : `M${F(cx - mw)} ${F(my)}H${F(cx + mw)}`); };
-  const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), inn = t => t * t, seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * q);
-  /* в сцене гриф соразмерен герою, в полёте плавно приходит ровно к размеру шапки: без переворотов, не крупнее и не выше своего места */
-  const floorBar = fy - 17 * u, tx = B.left + B.width / 2, ty = B.top + 16, GX = BW / 2 + 9 * u, RX = BW / 2 + 4 * u, JUMP = 15 * u;
-  /* раскадровка, мс: сел и взялся — встал — второй присед — бросок — гриф встал в шапку */
-  const T = {in: 350, grab: 950, up1: 1650, d2: 2250, coil: 2330, drive: 2620, fly: 3300, end: 3950};
+  /* буква: полуширина между стойками, большая стойка 13×74, малая 8×50 снаружи, перекладина 13. В шапке: блин 7×32 снаружи, малый 5×20, стержень 9 */
+  const HW = 30 * v, PW = 13 * v, PH = 74 * v, SW = 8 * v, SH = 50 * v, TT = 13 * v, hb = B.width / 2;
+  const draw = (x, y, k, sx, sy) => { const ph = L(PH * sy, 32, k), sh = L(SH * sy, 20, k), pw = L(PW, 7, k), sw = L(SW, 5, k), t = L(TT * Math.min(1, sy + .12), 9, k);
+    const bigL = L(-(HW * sx + PW / 2), -hb, k), smallL = L(-(HW * sx + PW / 2 + v + SW), -hb + 10, k), rodL = L(-HW * sx, -hb + 19, k);
+    const put = (i, l, w, h, r) => { const at = {x: F(x + l), y: F(y - h / 2), width: F(w), height: F(h), rx: F(r)}; set(bp[i], at); set(sp[i], at); };
+    put(0, bigL, pw, ph, pw / 2); put(4, -bigL - pw, pw, ph, pw / 2); put(1, smallL, sw, sh, sw / 2); put(3, -smallL - sw, sw, sh, sw / 2); put(2, rodL, -2 * rodL, t, L(3 * v, 4.5, k));
+    set(grad, {y1: F(y - ph / 2), y2: F(y + ph / 2)}); shine.style.opacity = (1 - k).toFixed(2); return ph; };
+  const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * q);
+  const tx = B.left + B.width / 2, ty = B.top + 16;
+  /* раскадровка, мс: появился — первый «присед» — распрямился — второй, глубже — прыжок и полёт — встал в шапку */
+  const T = {in: 380, d1: 800, u1: 1220, rest: 1420, d2: 1960, coil: 2060, fly: 2800, end: 3450};
   let t0 = 0, raf = 0, landed = false, done = false;
   const fills = [...bell.querySelectorAll('.z i b')];
   const land = () => { if (landed) return; landed = true; bell.classList.remove('born'); void bell.offsetWidth; bell.classList.add('born');
@@ -1665,33 +1641,34 @@ function intro(force) {
   box.addEventListener('pointerdown', finish);
   const hist = [];
   const frame = now => { if (done) return; if (!t0) t0 = now; const t = now - t0;
-    let s = 0, up = 0, e = 0, barX = cx, barY = floorBar, hx = RX, hy, k = 0, face = 0, look = .5, blink = 0;
-    if (t < T.in) { e = .012 * Math.sin(t / 110); hy = sideOf(0, 0, e); }                                                         /* стоит, моргает, смотрит на гриф */
-    else if (t < T.grab) { const q = seg(t, T.in, T.grab); s = io(q); hy = Math.min(floorBar, L(sideOf(s, 0, 0), floorBar, out(seg(q, 0, .85)))); hx = L(RX, GX, io(q)); look = 1; }   /* сел и взялся */
-    else if (t < T.up1) { const q = seg(t, T.grab, T.up1); s = 1 - io(q); hx = GX; barY = hangOf(s, 0, 0); hy = barY; face = q < .8 ? 1 : 0; look = 0; }       /* первый подъём целиком, жмурится */
-    else if (t < T.coil) { const q = seg(t, T.up1 + 60, T.d2); s = io(q); e = -.05 * seg(t, T.d2, T.coil); hx = GX; barY = hangOf(s, 0, e); hy = barY; look = .3; }   /* второй присед и пружина */
-    else if (t < T.drive) { const q = seg(t, T.coil, T.drive); s = 1 - out(q); up = JUMP * inn(seg(q, .45, 1)); e = .16 * bump(seg(q, .1, 1.25)); hx = GX; face = 2; look = -1;      /* взрыв: вытянулся, оторвался от пола, выбросил гриф */
-      barY = L(hangOf(s, up, e), topOf(s, up, e), inn(seg(q, .3, 1))); hy = barY; }
-    else { const q = seg(t, T.drive, T.fly), a = seg(t, T.drive, T.drive + 260), from = topOf(0, JUMP, .16 * bump(1 / 1.25));
-      up = JUMP * (1 - inn(a)); e = .13 * (1 - a) - .14 * bump(seg(t, T.drive + 250, T.drive + 470)) + .04 * bump(seg(t, T.drive + 470, T.drive + 640));   /* приземлился, сплющился, спружинил */
-      k = io(q); barX = L(cx, tx, io(q)); barY = L(from, ty, 1 - Math.pow(1 - q, 2.6));
-      const dr = io(seg(t, T.drive + 300, T.drive + 640)); hy = L(topOf(0, up, e), sideOf(0, up, e) - 16 * u, dr); hx = L(GX, RX + 8 * u, dr); face = t > T.drive + 230 ? 3 : 2; look = -1; }
-    pose(s, up, e, hx, hy, face, look, blink); drawBar(barX, barY, k);
+    let sx = 1, sy = 1, k = 0, x = cx, y, shake = 0;
+    if (t < T.in) { const q = out(seg(t, 0, T.in)); sy = .86 + .14 * q + .05 * bump(seg(t, 120, T.in)); sx = 2 - sy; }                    /* появился, чуть качнулся */
+    else if (t < T.d1) { const q = io(seg(t, T.in + 60, T.d1)); sy = L(1, .76, q); sx = L(1, 1.2, q); }                                   /* первый «присед» */
+    else if (t < T.u1) { const q = out(seg(t, T.d1, T.u1)); sy = L(.76, 1.09, q); sx = L(1.2, .93, q); }                                  /* распрямился с запасом */
+    else if (t < T.rest) { const q = io(seg(t, T.u1, T.rest)); sy = L(1.09, 1, q); sx = L(.93, 1, q); }
+    else if (t < T.d2) { const q = io(seg(t, T.rest, T.d2)); sy = L(1, .62, q); sx = L(1, 1.33, q); }                                     /* второй, глубже */
+    else if (t < T.coil) { sy = .62 - .03 * bump(seg(t, T.d2, T.coil)); sx = 1.33; shake = Math.sin(t / 7) * 1.2; }                       /* пружина дрожит */
+    if (t < T.coil) y = fy - PH * sy / 2;
+    else { const q = seg(t, T.coil, T.fly), a = out(seg(q, 0, .22));                                                                        /* прыжок: вытянулся, стойки расходятся, прилетел ровно в шкалу */
+      sy = L(.62, 1.16, a) - .16 * seg(q, .22, .6); sx = L(1.33, .9, a); k = io(seg(q, .12, 1)); x = L(cx, tx, io(q));
+      y = L(fy - PH * .62 / 2, ty, 1 - Math.pow(1 - q, 2.4)); }
+    draw(x + shake, y, k, sx, sy);
+    const hgt = Math.max(0, fy - y - PH * sy / 2); set(shadow, {rx: F((HW * sx + PW + SW) * Math.max(.3, 1 - hgt / (120 * v))), ry: F(4 * v * Math.max(.3, 1 - hgt / (120 * v)))});
     /* шлейф за летящим грифом */
-    hist.push([barX, barY, k]); while (hist.length > 14) hist.shift();
-    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive + 40 && t < T.fly - 60 && h; if (!on) return r.setAttribute('opacity', 0); const w = barW(h[2]) * .8; set(r, {x: F(h[0] - w / 2), y: F(h[1] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
-    /* вспышка пола и кольцо в момент толчка, искры от блинов при посадке */
-    const pq = seg(t, T.coil + 120, T.coil + 620); set(pulse, {rx: F((50 + 120 * out(pq)) * u), ry: F((7 + 16 * out(pq)) * u), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0});
-    glow.setAttribute('opacity', (1 + .35 * bump(seg(t, T.grab, T.grab + 420)) + .8 * bump(seg(t, T.coil, T.coil + 500))).toFixed(2));
+    hist.push([x, y, k]); while (hist.length > 14) hist.shift();
+    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.coil + 90 && t < T.fly - 50 && h; if (!on) return r.setAttribute('opacity', 0); const w = 2 * L(HW, hb - 19, h[2]) * .9; set(r, {x: F(h[0] - w / 2), y: F(h[1] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
+    /* пол: вспышка на каждом «приседе», кольцо на толчке; искры от блинов при посадке */
+    const pq = seg(t, T.coil - 20, T.coil + 520); set(pulse, {rx: F((46 + 110 * out(pq)) * v), ry: F((6 + 14 * out(pq)) * v), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0});
+    glow.setAttribute('opacity', (1 + .4 * bump(seg(t, T.d1 - 200, T.d1 + 260)) + .9 * bump(seg(t, T.d2 - 200, T.coil + 360))).toFixed(2));
     sparks.forEach((c, i) => { const q = seg(t, T.fly, T.fly + 560); if (q <= 0 || q >= 1) return c.setAttribute('opacity', 0);
-      const sd = i % 2 ? 1 : -1, ang = (sd > 0 ? 0 : Math.PI) + (rnd(i, 2) - .5) * 1.3, v = 80 * (.5 + rnd(i, 3)), ee = out(q);
-      set(c, {cx: F((sd > 0 ? B.right - 6 : B.left + 6) + Math.cos(ang) * v * ee), cy: F(ty + Math.sin(ang) * v * ee + 30 * q * q), r: F((1 + 1.4 * rnd(i, 4)) * (1 - q * .6)), opacity: (.85 * (1 - q)).toFixed(2)}); });
-    const so = Math.min(seg(t, 0, 300), 1 - seg(t, T.fly - 280, T.fly - 20)); scene.style.opacity = so; handsG.style.opacity = so;
-    bar.style.opacity = Math.min(seg(t, 0, 300), 1 - seg(t, T.fly + 180, T.fly + 460));
+      const sd = i % 2 ? 1 : -1, ang = (sd > 0 ? 0 : Math.PI) + (rnd(i, 2) - .5) * 1.3, sp2 = 80 * (.5 + rnd(i, 3)), ee = out(q);
+      set(c, {cx: F((sd > 0 ? B.right - 6 : B.left + 6) + Math.cos(ang) * sp2 * ee), cy: F(ty + Math.sin(ang) * sp2 * ee + 30 * q * q), r: F((1 + 1.4 * rnd(i, 4)) * (1 - q * .6)), opacity: (.85 * (1 - q)).toFixed(2)}); });
+    scene.style.opacity = Math.min(seg(t, 0, 300), 1 - seg(t, T.fly - 300, T.fly - 20));
+    const bo = Math.min(seg(t, 0, 260), 1 - seg(t, T.fly + 180, T.fly + 460)); base.style.opacity = bo; shine.style.opacity = (bo * (1 - k)).toFixed(2);
     if (t >= T.fly) { land(); box.style.background = 'transparent'; box.style.pointerEvents = 'none';
       rings.forEach((r, i) => { const q = seg(t, T.fly + i * 150, T.fly + 560 + i * 150), ee = out(q), gx = 8 + 60 * ee, gy = 4 + 30 * ee; set(r, {x: F(B.left - gx), y: F(ty - 16 - gy), width: F(B.width + 2 * gx), height: F(32 + 2 * gy), rx: F(16 + gy), opacity: q > 0 && q < 1 ? (.5 * (1 - q)).toFixed(2) : 0}); }); }
     if (t < T.end) raf = requestAnimationFrame(frame); else finish(); };
-  drawBar(cx, floorBar, 0); pose(0, 0, 0, RX, sideOf(0, 0, 0), 0, .5, 0); raf = requestAnimationFrame(frame);
+  draw(cx, fy - PH * .86 / 2, 0, 1.14, .86); raf = requestAnimationFrame(frame);
 }
 
 setTab(tab, true);
