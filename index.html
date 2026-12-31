@@ -67,7 +67,7 @@ h1 span{display:block;color:var(--li)}
     <p id="date">&nbsp;</p>
     <button id="next" aria-label="Следующий день">›</button>
   </div>
-  <div class="rings"><div data-tab="gym"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-gym" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Зал</span><b id="rv-gym">&nbsp;</b></p></div><div data-tab="food"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-food" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>Питание</span><b id="rv-food">&nbsp;</b></p></div><div data-tab="rest"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="fg" id="r-day" cx="18" cy="18" r="15" stroke-dasharray="0 94.25"/></svg><p><span>День</span><b id="rv-day">&nbsp;</b></p></div></div>
+  <div class="bell" id="bell"><span class="pl l"></span><span class="pl s l"></span><div class="rod"><div class="z" data-tab="gym" id="z-gym"><i><b id="r-gym"></b></i><p>Зал<b id="rv-gym">&nbsp;</b></p></div><div class="z" data-tab="food" id="z-food"><i><b id="r-food"></b></i><p>Питание<b id="rv-food">&nbsp;</b></p></div><div class="z" data-tab="rest" id="z-day"><i><b id="r-day"></b></i><p>День<b id="rv-day">&nbsp;</b></p></div></div><span class="pl s r"></span><span class="pl r"></span></div>
   <p class="sum"><b id="count">&nbsp;</b><span id="save" role="status">&nbsp;</span><button id="now" hidden>Сегодня</button></p>
 </header>
 <div id="sc">
@@ -122,17 +122,23 @@ li:last-child{border:0}
 #p-apply{width:100%;height:46px;margin:0 0 12px;border-radius:23px;background:var(--li);color:var(--on);font-weight:600}
 #data .note{margin:8px 0}
 #edit[hidden],#p-apply[hidden],#n-cl[hidden]{display:none}
-/* кольца прогресса */
-.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.rings div{display:flex;align-items:center;gap:8px;cursor:pointer}
-.rings svg{width:38px;height:38px;flex:none;transform:rotate(-90deg)}
-.rings circle{fill:none;stroke-width:4;stroke:var(--line)}
-.rings .fg{stroke:var(--li);stroke-linecap:round;transition:stroke-dasharray .5s ease-out}
+/* прогресс дня в шапке */
+/* гриф: весь день — одна штанга из трёх участков; блины слева горят, когда что-то сделано, справа — когда день закрыт */
+.bell{display:flex;align-items:flex-start}
+.bell .pl{flex:none;width:7px;height:32px;border-radius:3px;background:var(--line);transition:background .4s}
+.bell .pl.s{width:5px;height:20px;margin:6px 3px 0}
+.bell.some .pl.l,.bell.all .pl.r{background:var(--li)}
+.bell.some .pl.s.l,.bell.all .pl.s.r{background:var(--li2)}
+.bell .rod{flex:1;min-width:0;display:flex;gap:5px;margin:0 4px}
+.bell .z{min-width:0;padding-top:12px;cursor:pointer}
+.bell .z[hidden]{display:none}
+.bell .z i{display:block;height:9px;border-radius:5px;background:var(--line);overflow:hidden}
+.bell .z i b{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--li2),var(--li));transition:width .5s ease-out}
+.bell .z p{margin:9px 0 0;font-size:12px;line-height:1.2;color:var(--soft);white-space:nowrap}
+.bell .z p b{margin-left:4px;font-size:13px;font-weight:600;color:var(--ink)}
+.bell .z.full p b{color:var(--li)}
 @keyframes glow{0%,100%{filter:none}40%{filter:drop-shadow(0 0 7px var(--li))}}
-.rings svg.glow{animation:glow 1.2s}
-.rings p{margin:0;line-height:1.2}
-.rings span{display:block;font-size:12px;color:var(--soft)}
-.rings b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.bell .z.glow i,.bell.cheer .pl{animation:glow 1.2s}
 /* пункт и подходы */
 .row{cursor:default}
 .txt{display:block;width:100%;min-height:0;text-align:left;cursor:pointer}
@@ -695,19 +701,23 @@ function build() {
   }
   for (const p in cnt) {
     const [a, b] = cnt[p];
-    $('#rv-'+p).textContent = b ? a + ' из ' + b : 'нет';
-    $('#r-'+p).setAttribute('stroke-dasharray', (b ? a/b*94.25 : 0).toFixed(1) + ' 94.25');
-    $('#r-'+p).style.opacity = a ? 1 : 0;
+    const z = $('#z-'+p);
+    $('#rv-'+p).textContent = a + '/' + b;
+    z.hidden = !b; z.style.flex = Math.min(9, Math.max(3, b)) + ' 0 auto'; z.classList.toggle('full', !!b && a === b);
+    z.setAttribute('aria-label', z.dataset.tab === 'gym' ? `Зал: ${a} из ${b}` : z.dataset.tab === 'food' ? `Питание: ${a} из ${b}` : `День: ${a} из ${b}`);
+    $('#r-'+p).style.width = (b ? a/b*100 : 0).toFixed(1) + '%';
   }
-  const all = shown.filter(x => !x.it.opt).length;
+  const all = shown.filter(x => !x.it.opt).length, bell = $('#bell'), was = bell.classList.contains('all'), full = !!all && done === all;
+  bell.classList.toggle('some', done > 0); bell.classList.toggle('all', full);
+  if (full && !was && !first) { bell.classList.remove('cheer'); void bell.offsetWidth; bell.classList.add('cheer'); }
   $('#count').textContent = (all && done === all ? `Всё сделано: ${done} из ${all}` : `Сделано ${done} из ${all}`) + (plus ? ` и ещё ${plus} по желанию` : '');
   settle();
   /* пункт, который свернулся или раскрылся, мягко проявляется; звезда нового рекорда появляется со всплеском */
   if (!first) document.querySelectorAll('#main li[id]').forEach(li => { const h = tall.get(li.id); if (h && Math.abs(h - li.offsetHeight) > 24 && !(hold && hold.li === li.id)) li.classList.add('moved'); });
   const prNow = new Set(); document.querySelectorAll('.chip.pr').forEach(c => { const k = c.dataset.i + '-' + c.dataset.k; prNow.add(k); if (!first && !prSeen.has(k)) c.classList.add('burst'); });
   prSeen = prNow;
-  /* при открытии кольца заполняются от нуля */
-  if (first) { first = false; const fg = [...document.querySelectorAll('.rings .fg')], to = fg.map(c => c.getAttribute('stroke-dasharray')); fg.forEach(c => c.setAttribute('stroke-dasharray', '0 94.25')); requestAnimationFrame(() => requestAnimationFrame(() => fg.forEach((c, i) => c.setAttribute('stroke-dasharray', to[i])))); }
+  /* при открытии гриф заполняется от нуля */
+  if (first) { first = false; const fg = [...document.querySelectorAll('.bell .z i b')], to = fg.map(c => c.style.width); fg.forEach(c => { c.style.transition = 'none'; c.style.width = '0'; }); requestAnimationFrame(() => requestAnimationFrame(() => fg.forEach((c, i) => { c.style.transition = ''; c.style.width = to[i]; }))); }
   /* анимация включается после подкрутки, иначе её начальный масштаб сбивает расчёт положения */
   if (popKey) { const i = popKey.lastIndexOf('-'), el = document.querySelector('#' + CSS.escape('li-' + popKey.slice(0, i)) + ` .chip[data-k="${popKey.slice(i + 1) - 1}"]`); if (el) el.classList.add('pop'); }
   popKey = null;
@@ -790,7 +800,7 @@ function report() {
   return out.join('\n');
 }
 function finish() {
-  const ring = document.querySelector('.rings [data-tab="gym"] svg'); ring.classList.remove('glow'); void ring.getBoundingClientRect(); ring.classList.add('glow');
+  const ring = document.querySelector('#z-gym'); ring.classList.remove('glow'); void ring.getBoundingClientRect(); ring.classList.add('glow');
   $('#f-time').textContent = dur(marks()) || 'не засекалось'; $('#f-streak').textContent = streak();
   $('#fin').showModal();
 }
@@ -1014,7 +1024,7 @@ $('#r-copy').addEventListener('click', async () => {
 });
 $('#r-share').addEventListener('click', () => { navigator.share({text: $('#r-text').value}).catch(() => {}); });
 const go = d => { cur = d; selId = openId = focusId = null; build(); };
-/* разделы: на экране один, переключаются нижними вкладками и кольцами в шапке */
+/* разделы: на экране один, переключаются нижними вкладками и участками грифа в шапке */
 const TABS = {gym:'Тренировка', food:'Питание', rest:'День', stats:'Итоги', data:'Данные'};
 let tab = 'gym';
 try { const q = localStorage.getItem('zal-tab'); if (TABS[q]) tab = q; } catch {}
@@ -1029,7 +1039,7 @@ function setTab(t, keepScroll) {
   if (!keepScroll) SC.scrollTop = pos[t] || 0;
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
-document.querySelector('.rings').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+document.querySelector('#bell').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 $('#prev').addEventListener('click', () => go(shift(cur,-1)));
 $('#next').addEventListener('click', () => go(shift(cur,1)));
 $('#now').addEventListener('click', () => { opened = today(); go(opened); });
@@ -1195,7 +1205,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.4.3';
+const APP_V = '2.5';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
