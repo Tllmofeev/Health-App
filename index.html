@@ -265,6 +265,9 @@ input,textarea,select{font-size:16px!important}
 dialog .optl{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;color:var(--ink);font-size:14px}
 dialog .optl input{width:22px;height:22px;flex:none;padding:0;accent-color:var(--li2)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.two>div{min-width:0}
+section input[type=time]{display:block;-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;height:46px;text-align:left}
+input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.35em}
 .pm{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
 .pm button{height:44px;border:1px solid var(--edge);border-radius:10px;font-size:18px}
 .pm input{text-align:center;padding:10px 4px}
@@ -320,7 +323,8 @@ dialog .stat b{font-size:20px}
     <div class="head"><h2>Данные</h2></div>
     <p class="note">Отметки и правки программы хранятся только в этом телефоне и никуда не отправляются. <span id="d-info"></span></p>
     <div class="acts2"><button id="b-exp">Сохранить копию</button><label>Восстановить<input type="file" id="f-imp" accept=".json,application/json" aria-label="Восстановить из копии"></label></div>
-    <div class="acts2"><button id="b-csv">Выгрузить таблицу</button><button id="b-upd">Проверить обновление</button></div>
+    <div class="acts2"><button id="b-pdf">Отчёт PDF</button><button id="b-csv">Таблица Excel</button></div>
+    <div class="acts2"><button id="b-upd">Проверить обновление</button></div>
     <div class="acts2"><button id="b-snd">Звук: включён</button><button id="b-theme">Тема: тёмная</button></div>
     <p class="note" id="p-info"></p>
     <button id="p-apply" hidden>Посмотреть новую программу</button>
@@ -1267,7 +1271,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.7';
+const APP_V = '2.8';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1472,6 +1476,96 @@ $('#b-csv').addEventListener('click', async () => {
   try { const file = new File([blob], name, {type: blob.type}); if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return say('Таблица передана'); } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   say('Таблица сохранена в загрузки');
+});
+
+/* отчёт PDF: страницы А4 рисуются в цветах текущей темы и складываются в файл прямо в телефоне */
+async function pdfReport() {
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const C = {bg:v('--bg'), card:v('--card'), ink:v('--ink'), soft:v('--soft'), line:v('--line'), li:v('--li'), li2:v('--li2'), well:v('--well'), on:v('--on')};
+  const U = '"Unbounded","Arial Black",sans-serif', G = '"Golos Text",system-ui,sans-serif';
+  try { await Promise.all([document.fonts.load('700 40px Unbounded', 'Я'), document.fonts.load('500 20px Unbounded', 'Я'), document.fonts.load('600 30px "Golos Text"', 'Я'), document.fonts.load('400 30px "Golos Text"', 'Я')]); } catch {}
+  const W = 1240, H = 1754, M = 84, IW = W - 2*M, jpgs = [], sheets = book(), DM = d => parse(d).toLocaleDateString('ru-RU', {day:'numeric', month:'short'}).replace('.', '');
+  let cv = null, x = null, y = 0;
+  const flush = () => { if (!cv) return; x.font = '400 20px ' + G; x.fillStyle = C.soft; x.textAlign = 'left'; x.fillText('Health', M, H - 48); x.textAlign = 'right'; x.fillText('стр. ' + (jpgs.length + 1), W - M, H - 48);
+    const b = atob(cv.toDataURL('image/jpeg', .9).split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); jpgs.push(u); cv.width = cv.height = 0; cv = null; };
+  const page = () => { flush(); cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = C.bg; x.fillRect(0, 0, W, H); x.textBaseline = 'alphabetic'; y = M; };
+  const need = h => { if (!cv || y + h > H - M - 30) { page(); return true; } return false; };
+  const T = (t, font, color, left, base, align = 'left') => { x.font = font; x.fillStyle = color; x.textAlign = align; x.fillText(t, left, base); };
+  const cut = (t, font, max) => { x.font = font; t = String(t); if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  const wrap = (t, font, max) => { x.font = font; const out = []; let line = ''; for (const word of String(t).split(' ')) { const q = line ? line + ' ' + word : word; if (line && x.measureText(q).width > max) { out.push(line); line = word; } else line = q; } out.push(line); return out; };
+  const rr = (l, t, w, h, r, fill, stroke) => { x.beginPath(); x.roundRect(l, t, w, h, r); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke(); } };
+  const rule = () => { x.fillStyle = C.line; x.fillRect(M, y, IW, 2); };
+  const title = (t, room = 160) => { need(room); y += 26; T(t.toUpperCase(), '500 22px ' + U, C.li, M, y + 22); y += 50; };
+  /* таблица: шапка повторяется на каждой странице; ячейка — текст или функция рисования */
+  const table = (cols, rows, rh = 54, extra) => {
+    const xs = []; let l = M; for (const c of cols) { xs.push(l); l += c.w; }
+    const head = () => { rr(M, y, IW, 46, 12, C.well, C.line); cols.forEach((c, i) => T(c.h, '600 19px ' + G, C.soft, c.a === 'r' ? xs[i] + c.w - 14 : xs[i] + 14, y + 30, c.a === 'r' ? 'right' : 'left')); y += 58; };
+    need(58 + rh * 2); head();
+    rows.forEach((row, n) => {
+      const ex = extra ? extra(row) : null, lines = ex ? wrap(ex, '400 20px ' + G, IW - 28) : [];
+      if (need(rh + lines.length * 28 + 8)) head();
+      cols.forEach((c, i) => { const val = row[c.k]; if (typeof c.draw === 'function') return c.draw(val, xs[i] + 14, y, c.w - 28, row); if (val === '' || val == null) return;
+        const f = (c.b ? '600 ' : '400 ') + '22px ' + G; T(cut(c.f ? c.f(val) : val, f, c.w - 28), f, c.soft ? C.soft : C.ink, c.a === 'r' ? xs[i] + c.w - 14 : xs[i] + 14, y + 34, c.a === 'r' ? 'right' : 'left'); });
+      y += rh - 6; for (const ln of lines) { T(ln, '400 20px ' + G, C.soft, M + 14, y + 18); y += 28; }
+      y += 6; if (n < rows.length - 1) rule();
+    });
+    y += 14;
+  };
+  /* --- первая страница: шапка и цифры --- */
+  const info = Object.fromEntries(sheets[0].rows.map(r => [r[0], r[1]])), days = sheets[1].rows, exs = sheets[2].rows;
+  page();
+  T('HEALTH', '700 68px ' + U, C.ink, M, y + 62); T('Выгружено ' + parse(today()).toLocaleDateString('ru-RU'), '400 22px ' + G, C.soft, W - M, y + 30, 'right'); y += 92;
+  T(String(info['Период']).toUpperCase(), '500 24px ' + U, C.li, M, y + 22); y += 62;
+  const avg = info['Средняя тренировка, мин'], dw = info['Изменение веса, кг'], bwl = info['Вес тела: последняя запись, кг'];
+  const tiles = [[info['Тренировок'], 'тренировок'], [avg ? Math.floor(avg/60) + ':' + String(avg%60).padStart(2, '0') : '–', 'средняя тренировка, ч:мин'], [info['Серия сейчас, дней'], 'серия, дней подряд'],
+    [info['Дней, засчитанных в серию'] + ' из ' + info['Дней с отметками'], 'дней засчитано в серию'], [info['Шаги в среднем'] ? Number(info['Шаги в среднем']).toLocaleString('ru-RU') : '–', 'шагов в среднем за день'], [bwl ? kg(bwl) + ' кг' : '–', bwl && dw !== '' ? 'вес тела, ' + (dw > 0 ? '+' : dw < 0 ? '−' : '') + kg(Math.abs(dw)) + ' кг с первой записи' : 'вес тела']];
+  const tw = (IW - 2*20) / 3;
+  tiles.forEach((t, i) => { const l = M + (i % 3) * (tw + 20), top = y + Math.floor(i / 3) * 170; rr(l, top, tw, 150, 22, C.card, C.line); T(String(t[0]), '700 42px ' + U, C.ink, l + 26, top + 70); wrap(t[1], '400 20px ' + G, tw - 52).slice(0, 2).forEach((ln, k) => T(ln, '400 20px ' + G, C.soft, l + 26, top + 104 + k * 24)); });
+  y += 340;
+  /* --- графики --- */
+  const durs = days.filter(r => r[5]).slice(0, 12).reverse();
+  if (durs.length >= 2) { title('Время тренировок', 380); const top = y, h = 280; rr(M, top, IW, h, 22, C.card, C.line); const mx = Math.max(...durs.map(r => r[5])), bw = Math.min(70, (IW - 80) / durs.length - 16), st = (IW - 80) / durs.length;
+    durs.forEach((r, i) => { const cx = M + 40 + st * i + st / 2, bh = Math.max(8, r[5] / mx * 150); rr(cx - bw/2, top + 60 + 150 - bh, bw, bh, 10, i === durs.length - 1 ? C.li : C.li2); T(Math.floor(r[5]/60) + ':' + String(r[5]%60).padStart(2, '0'), '600 19px ' + G, C.ink, cx, top + 46, 'center'); T(DM(r[0].d), '400 18px ' + G, C.soft, cx, top + 246, 'center'); });
+    y = top + h + 10; }
+  const bws = days.filter(r => r[11]).slice().reverse();
+  if (bws.length >= 2) { title('Вес тела', 340); const top = y, h = 240; rr(M, top, IW, h, 22, C.card, C.line); const vals = bws.map(r => r[11]), lo = Math.min(...vals), hi = Math.max(...vals), sp = hi - lo || 1;
+    const pt = i => [M + 70 + i * (IW - 140) / (vals.length - 1), top + 70 + 100 * (1 - (vals[i] - lo) / sp)];
+    x.beginPath(); vals.forEach((_, i) => { const p = pt(i); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }); x.strokeStyle = C.li; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke();
+    vals.forEach((val, i) => { const p = pt(i); x.beginPath(); x.arc(p[0], p[1], 8, 0, 7); x.fillStyle = C.li; x.fill(); if (vals.length <= 10 || i === 0 || i === vals.length - 1) { T(kg(val), '600 19px ' + G, C.ink, p[0], p[1] - 20, 'center'); T(DM(bws[i][0].d), '400 18px ' + G, C.soft, p[0], top + 212, 'center'); } });
+    y = top + h + 10; }
+  /* --- упражнения --- */
+  if (exs.length) { title('Упражнения');
+    table([{h:'Упражнение', k:0, w:IW - 620, b:1}, {h:'Тренировок', k:1, w:140, a:'r'}, {h:'Первый', k:2, w:160, a:'r', soft:1}, {h:'Последний', k:3, w:160, a:'r'}, {h:'Лучший', k:4, w:160, a:'r', b:1}], exs); }
+  /* --- дни --- */
+  if (days.length) { title('Дни');
+    const bar = (f, l, top, w) => { rr(l, top + 20, w - 62, 14, 7, C.well, C.line); if (f > 0) rr(l, top + 20, Math.max(14, (w - 62) * f), 14, 7, f >= .8 ? C.li : C.li2); T(Math.round(f * 100) + '%', '600 20px ' + G, f >= .8 ? C.li : C.ink, l + w, top + 34, 'right'); };
+    table([{h:'Дата', k:0, w:160, b:1, f: d => DM(d.d) + ', ' + WD[wd(d.d)-1].toLowerCase()}, {h:'Тренировка', k:2, w:140}, {h:'Выполнено', k:3, w:170, draw: bar}, {h:'Зал', k:4, w:100, a:'r'}, {h:'Время', k:5, w:90, a:'r', f: n => Math.floor(n/60) + ':' + String(n%60).padStart(2, '0')}, {h:'Питание', k:6, w:104, a:'r'}, {h:'Шаги', k:8, w:104, a:'r', f: n => Number(n).toLocaleString('ru-RU')}, {h:'Сон', k:9, w:104, a:'r', f: t => String(t).replace(' мин', '').replace(' ч ', ':').replace(/ ч$/, ':00').replace(/:(\d)$/, ':0$1')}, {h:'Вес', k:11, w:IW - 972, a:'r', f: kg}],
+      days, 54, r => [r[7] && 'Еда: ' + r[7], r[13] && 'Заметка: ' + r[13]].filter(Boolean).join('. ')); }
+  /* --- тренировки подробно --- */
+  const tr = Object.keys(S.days).sort().reverse().map(d => { const P = progOf(d), m = eff(S.days[d], P, d); if (m.rest) return null; const w = workout(m, P), rows = w.groups.flatMap(g => g.items).map(it => [it.t, doneText(it, m)]).filter(r => r[1]); return rows.length ? {d, w, m, rows} : null; }).filter(Boolean);
+  if (tr.length) { title('Тренировки подробно', 260);
+    for (const q of tr) { need(70 + 44 * Math.min(3, q.rows.length)); T(parse(q.d).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) + ', ' + WD[wd(q.d)-1].toLowerCase(), '700 24px ' + U, C.ink, M, y + 30); T('«' + q.w.name + '»' + (q.m.t1 > q.m.t0 ? ' · ' + span(q.m.t1 - q.m.t0) : ''), '600 22px ' + G, C.li, W - M, y + 30, 'right'); y += 50; rule(); y += 8;
+      for (const r of q.rows) { const lines = wrap(r[1], '400 21px ' + G, IW - 470); need(12 + lines.length * 28); T(cut(r[0], '600 21px ' + G, 440), '600 21px ' + G, C.ink, M, y + 26); lines.forEach((ln, k) => T(ln, '400 21px ' + G, C.soft, M + 470, y + 26 + k * 28)); y += 12 + lines.length * 28; }
+      y += 30; } }
+  flush();
+  /* --- сборка PDF: каждая страница — одна картинка JPEG --- */
+  const enc = new TextEncoder(), parts = [], offs = []; let pos = 0; const put = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); pos += u.length; }, obj = (n, body) => { offs[n] = pos; put(n + ' 0 obj\n' + body + '\nendobj\n'); };
+  put('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n'); const n = jpgs.length;
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, `<< /Type /Pages /Count ${n} /Kids [${jpgs.map((_, i) => (3 + i * 3) + ' 0 R').join(' ')}] >>`);
+  jpgs.forEach((u, i) => { const p = 3 + i * 3, c = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`); obj(p + 1, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+    offs[p + 2] = pos; put(`${p + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${u.length} >>\nstream\n`); put(u); put('\nendstream\nendobj\n'); });
+  const xref = pos, total = 3 + n * 3; put(`xref\n0 ${total}\n0000000000 65535 f \n` + Array.from({length: total - 1}, (_, i) => String(offs[i + 1]).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+$('#b-pdf').addEventListener('click', async e => {
+  const btn = e.currentTarget, name = 'Health ' + today() + '.pdf'; btn.disabled = true; say('Готовлю отчёт…');
+  try {
+    const blob = await pdfReport();
+    try { const file = new File([blob], name, {type: blob.type}); if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return say('Отчёт передан'); } } catch (err) { if (err && err.name === 'AbortError') return say(''); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say('Отчёт сохранён в загрузки');
+  } catch { say('Не удалось собрать отчёт'); } finally { btn.disabled = false; }
 });
 
 /* проверка обновления приложения */
