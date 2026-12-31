@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.9.4';
+const APP_V = '2.9.5';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1625,7 +1625,7 @@ function intro(force) {
   const bar = mk('g', {}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, bar)), grip = [0, 1].map(() => mk('circle', {r: 3.8 * u, fill: top, opacity: 0}));
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k;
   /* гриф: k = 0 — размеры в сцене, k = 1 — точные размеры шапки */
-  const barW = k => L(Math.min(196 * u, W - 40), B.width, k);
+  const barW = k => L(Math.min(190 * u, B.width), B.width, k);
   const drawBar = (x, y, k) => { const w = barW(k), pw = L(6.5 * u, 7, k), ph = L(34 * u, 32, k), sw = L(4.5 * u, 5, k), sh = L(21 * u, 20, k), gap = L(3 * u, 3, k), t = L(5.5 * u, 9, k), l = x - w / 2;
     set(bp[0], {x: F(l), y: F(y - ph / 2), width: pw, height: ph, rx: pw / 2}); set(bp[1], {x: F(l + pw + gap), y: F(y - sh / 2), width: sw, height: sh, rx: sw / 2});
     set(bp[4], {x: F(l + w - pw), y: F(y - ph / 2), width: pw, height: ph, rx: pw / 2}); set(bp[3], {x: F(l + w - pw - gap - sw), y: F(y - sh / 2), width: sw, height: sh, rx: sw / 2});
@@ -1649,8 +1649,8 @@ function intro(force) {
     for (const Ly of layers) d.forEach((p, i) => Ly[i].setAttribute('d', p));
     set(grad, {y1: F(headY - 8 * u), y2: fy}); };
   const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), inn = t => t * t, seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
-  /* гриф с первого кадра ровно такой, как в шапке: тот же размер, без переворотов, выше своего места не поднимается */
-  const floorBar = fy - 17, tx = B.left + B.width / 2, ty = B.top + 16, GX = 33;
+  /* в сцене гриф соразмерен атлету, в полёте плавно приходит ровно к размеру шапки: без переворотов, не крупнее и не выше своего места */
+  const floorBar = fy - 17 * u, tx = B.left + B.width / 2, ty = B.top + 16, GX = 33;
   /* раскадровка, мс: сел и взялся — встал — второй присед — бросок — гриф встал в шапку */
   const T = {in: 350, grab: 950, up1: 1650, d2: 2250, coil: 2330, drive: 2620, fly: 3300, end: 3950};
   let t0 = 0, raf = 0, landed = false, done = false;
@@ -1661,7 +1661,7 @@ function intro(force) {
   box.addEventListener('pointerdown', finish);
   const hist = [], hangOf = (s, up) => Math.min(floorBar, shOf(s, up) + 52.5 * u), sideOf = (s, up) => shOf(s, up) + 50 * u;
   const frame = now => { if (done) return; if (!t0) t0 = now; const t = now - t0;
-    let s = 0, up = 0, barX = cx, barY = floorBar, hx = 22, hy, held = 0;
+    let s = 0, up = 0, barX = cx, barY = floorBar, hx = 22, hy, held = 0, k = 0;
     if (t < T.in) { hy = sideOf(0, 0) + Math.sin(t / 130) * .6 * u; }                                                        /* стоит */
     else if (t < T.grab) { const q = seg(t, T.in, T.grab); s = io(q); hy = Math.min(floorBar, L(sideOf(s, 0), floorBar, out(seg(q, 0, .85)))); hx = L(22, GX, io(q)); held = q > .85 ? 1 : 0; }   /* сел и взялся */
     else if (t < T.up1) { s = 1 - io(seg(t, T.grab, T.up1)); held = 1; hx = GX; barY = hangOf(s, 0); hy = barY; }             /* первый подъём целиком */
@@ -1670,12 +1670,12 @@ function intro(force) {
       barY = L(hangOf(s, up), shOf(s, up) - 50 * u, inn(seg(q, .3, 1))); hy = barY; }
     else { const q = seg(t, T.drive, T.fly), from = shOf(0, 9 * u) - 50 * u;
       up = 9 * u * (1 - io(seg(t, T.drive, T.drive + 240))); s = .16 * Math.sin(Math.PI * seg(t, T.drive + 190, T.drive + 480));   /* приземлился, чуть подсел */
-      barX = L(cx, tx, io(q)); barY = L(from, ty, 1 - Math.pow(1 - q, 2.6));
+      k = io(q); barX = L(cx, tx, io(q)); barY = L(from, ty, 1 - Math.pow(1 - q, 2.6));
       const dr = io(seg(t, T.drive + 260, T.drive + 660)); hy = L(shOf(s, up) - 50 * u, sideOf(s, up), dr); hx = L(GX, 22, dr); }
-    pose(s, up, hx, hy); drawBar(barX, barY, 1); grip.forEach(g => g.setAttribute('opacity', held));
+    pose(s, up, hx, hy); drawBar(barX, barY, k); grip.forEach(g => g.setAttribute('opacity', held));
     /* шлейф за летящим грифом */
-    hist.push([barX, barY]); while (hist.length > 14) hist.shift();
-    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive + 40 && t < T.fly - 60 && h; if (!on) return r.setAttribute('opacity', 0); const w = B.width * .8; set(r, {x: F(h[0] - w / 2), y: F(h[1] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
+    hist.push([barX, barY, k]); while (hist.length > 14) hist.shift();
+    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive + 40 && t < T.fly - 60 && h; if (!on) return r.setAttribute('opacity', 0); const w = barW(h[2]) * .8; set(r, {x: F(h[0] - w / 2), y: F(h[1] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
     /* вспышка пола и кольцо в момент толчка, искры от блинов при посадке */
     const pq = seg(t, T.coil + 120, T.coil + 620); set(pulse, {rx: F((50 + 120 * out(pq)) * u), ry: F((7 + 16 * out(pq)) * u), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0});
     glow.setAttribute('opacity', (1 + .35 * Math.sin(Math.PI * seg(t, T.grab, T.grab + 420)) + .8 * Math.sin(Math.PI * seg(t, T.coil, T.coil + 500))).toFixed(2));
@@ -1687,7 +1687,7 @@ function intro(force) {
     if (t >= T.fly) { land(); box.style.background = 'transparent'; box.style.pointerEvents = 'none';
       rings.forEach((r, i) => { const q = seg(t, T.fly + i * 150, T.fly + 560 + i * 150), e = out(q), gx = 8 + 60 * e, gy = 4 + 30 * e; set(r, {x: F(B.left - gx), y: F(ty - 16 - gy), width: F(B.width + 2 * gx), height: F(32 + 2 * gy), rx: F(16 + gy), opacity: q > 0 && q < 1 ? (.5 * (1 - q)).toFixed(2) : 0}); }); }
     if (t < T.end) raf = requestAnimationFrame(frame); else finish(); };
-  drawBar(cx, floorBar, 1); pose(0, 0, 22, shOf(0, 0) + 50 * u); raf = requestAnimationFrame(frame);
+  drawBar(cx, floorBar, 0); pose(0, 0, 22, shOf(0, 0) + 50 * u); raf = requestAnimationFrame(frame);
 }
 
 setTab(tab, true);
