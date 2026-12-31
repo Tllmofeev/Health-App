@@ -290,24 +290,31 @@ dialog .stat b{font-size:20px}
   <section id="rest" hidden><div class="head"><h2>Весь день</h2></div><div id="rest-list"></div>
     <h3>Замеры и заметка</h3>
     <div class="two meas"><div><label for="m-steps">Шаги, число</label><input id="m-steps" inputmode="numeric" maxlength="7" placeholder="из «Здоровья»"></div><div><label for="m-bw">Вес тела, кг</label><input id="m-bw" inputmode="decimal" maxlength="5" placeholder="раз в неделю"></div></div>
+    <div class="two meas"><div><label for="m-sb">Сон: лёг</label><input id="m-sb" type="time"></div><div><label for="m-su">Встал</label><input id="m-su" type="time"></div></div>
+    <p class="note" id="m-sl"></p>
     <label for="m-note">Заметка к дню, попадёт в отчёт</label><textarea id="m-note" rows="2" maxlength="500"></textarea>
   </section>
   <section id="stats" hidden>
-    <div class="head"><h2>Итоги</h2></div>
+    <div id="hm-now"></div>
+    <h3>Неделя</h3>
+    <div id="hm-week" class="bars" role="group" aria-label="Неделя: высота столбика показывает, сколько выполнено за день"></div>
+    <p class="note" id="hm-weekn"></p>
     <div class="stat">
-      <p><b id="s-gym">0</b>зал, дней из 7</p>
-      <p><b id="s-food">0</b>питание полностью, дней из 7</p>
-      <p><b id="s-steps">0</b>шаги, дней из 7</p>
       <p><b id="s-streak">0</b>серия, дней подряд</p>
+      <p><b id="s-gym">0</b>тренировок за 30 дней</p>
+      <p><b id="s-dur">–</b>средняя тренировка, ч:мин</p>
+      <p><b id="s-food">0</b>питание полностью, дней из 7</p>
     </div>
-    <div id="cal" role="group" aria-label="Календарь: чем ярче день, тем больше выполнено"></div>
-    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы посмотреть его. День идёт в серию, если выполнено не меньше 80% запланированного: в день тренировки это зал, питание и пункты дня, в день отдыха только питание и пункты дня.</p>
-    <div id="daysum"></div>
+    <div id="hm-dur-box" hidden><h3>Время тренировок</h3><div id="hm-dur" class="bars val" role="img" aria-label="Длительность последних тренировок"></div></div>
+    <div id="hm-pr-box" hidden><h3>Последние рекорды</h3><ul id="hm-pr"></ul></div>
+    <div id="bw-box" hidden><h3>Вес тела</h3><svg id="bw-chart" class="spark" role="img" aria-label="График веса тела"></svg><p class="note" id="bw-info"></p></div>
     <h3>Питание за 7 дней</h3>
     <div id="mealweek" role="img" aria-label="Оценки приёмов пищи за неделю"></div>
     <p class="note leg"><i class="q1"></i>полезно <i class="q2"></i>так себе <i class="q3"></i>вредно <i class="q0"></i>без оценки</p>
-    <p class="note" id="s-extra"></p>
-    <div id="bw-box" hidden><h3>Вес тела</h3><svg id="bw-chart" class="spark" role="img" aria-label="График веса тела"></svg><p class="note" id="bw-info"></p></div>
+    <div id="hm-steps-box" hidden><h3>Шаги за 7 дней</h3><div id="hm-steps" class="bars val" role="img" aria-label="Шаги по дням"></div><p class="note" id="s-extra"></p></div>
+    <h3>Пять недель</h3>
+    <div id="cal" role="group" aria-label="Календарь: чем ярче день, тем больше выполнено"></div>
+    <p class="note">Чем ярче день, тем больше выполнено. Нажмите на день, чтобы посмотреть его. День идёт в серию, если выполнено не меньше 80% запланированного: в день тренировки это зал, питание и пункты дня, в день отдыха только питание и пункты дня.</p>
   </section>
   <section id="data" hidden>
     <div class="head"><h2>Данные</h2></div>
@@ -336,9 +343,27 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 nav button[aria-current=page]{color:var(--li);font-weight:600}
 main>section[hidden]{display:none}
 #food h3:first-child{margin-top:8px}
-#daysum{margin:10px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--well);font-size:13px}
-#daysum b{display:block;font-weight:600;margin-bottom:2px}
-#daysum button{min-height:36px;margin-top:6px;color:var(--li);text-decoration:underline;text-underline-offset:3px}
+/* главная */
+#stats h3:first-of-type{margin-top:16px}
+#hm-now .t{font:700 18px "Unbounded",sans-serif;margin:0}
+#hm-now .s{margin:4px 0 0;color:var(--soft);font-size:13px}
+#hm-now .go{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;margin-top:12px;padding:8px 14px;border-radius:14px;background:var(--li);color:var(--on);text-align:left;font-weight:600}
+#hm-now .go small{display:block;font-size:11px;font-weight:500;opacity:.7}
+#hm-now .go::after{content:"›";font-size:22px;line-height:1}
+#hm-now .go.done{background:var(--glow);color:var(--li);border:1px solid var(--edge)} #hm-now .go.done::after{content:"✓";font-size:16px}
+#hm-now .go.plain{background:none;color:var(--li);border:1px solid var(--edge)}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:10px 0 4px}
+.bars>*{display:grid;justify-items:center;gap:4px;font-size:11px;color:var(--soft);padding:0;min-height:0}
+.bars i{display:flex;align-items:flex-end;width:100%;max-width:34px;height:64px;border-radius:8px;background:var(--well);border:1px solid var(--line);overflow:hidden}
+.bars i b{display:block;width:100%;background:linear-gradient(180deg,var(--li),var(--li2));border-radius:6px 6px 0 0}
+.bars em{font-style:normal;font-size:10px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars .now span{color:var(--li);font-weight:600} .bars .sel i{border-color:var(--li);box-shadow:0 0 0 1px var(--li)}
+.bars u{width:5px;height:5px;border-radius:50%;background:var(--li2);text-decoration:none} .bars u.no{background:none}
+.bars :disabled{opacity:.35}
+.bars.val i{position:relative} .bars.val i.goal b{background:var(--li)} .bars.val i:not(.goal) b{background:var(--li2);opacity:.75}
+#hm-pr{list-style:none;margin:6px 0 0;padding:0} #hm-pr li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13px} #hm-pr li:first-child{border:0}
+#hm-pr span{flex:none;color:var(--soft);white-space:nowrap} #hm-pr b{min-width:0;font-weight:600}
+#hm-dur-box[hidden],#hm-pr-box[hidden],#hm-steps-box[hidden]{display:none}
 #timer span{flex:1;font-size:13px;color:var(--soft)}
 #timer button{min-width:76px;height:46px;border:1px solid var(--edge);border-radius:23px;font-weight:600}
 #t-left{font:700 30px "Unbounded",sans-serif;font-variant-numeric:tabular-nums;color:var(--li)}
@@ -360,10 +385,10 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 "Golos Text",system-ui,sa
 </div>
 <div id="flash" aria-hidden="true"></div>
 <nav aria-label="Разделы">
-  <button data-tab="gym" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6 7v10M18 7v10M3.5 9.5v5M20.5 9.5v5"/></svg>Зал</button>
+  <button data-tab="stats" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/></svg>Главная</button>
+  <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6 7v10M18 7v10M3.5 9.5v5M20.5 9.5v5"/></svg>Зал</button>
   <button data-tab="food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0ZM9 4c0 1.5 1.5 1.5 1.5 3M14 4c0 1.5 1.5 1.5 1.5 3"/></svg>Питание</button>
   <button data-tab="rest"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>День</button>
-  <button data-tab="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Итоги</button>
   <button data-tab="data"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Данные</button>
 </nav>
 <dialog id="dlg" aria-labelledby="e-h">
@@ -437,7 +462,7 @@ const DEF = {
   ],
   day: [
     {id:'steps', t:'10 000 шагов', d:'Прогулка и дорожка считаются вместе'},
-    {id:'sleep', t:'Сон', d:'Так же важен, как питание и тренировки'}
+    {id:'sleep', t:'Сон', d:'8 часов и больше, лечь не позже 00:00'}
   ]
 };
 const validItems = a => Array.isArray(a) && a.every(it => it && typeof it.id === 'string' && typeof it.t === 'string' && (it.sets === undefined || Array.isArray(it.sets)));
@@ -445,6 +470,7 @@ const valid = p => !!p && Array.isArray(p.workouts) && p.workouts.length > 0 && 
 
 /* ---------- Дни ---------- */
 const key = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const today = () => key(new Date());
 const parse = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
 const shift = (k,n) => { const d = parse(k); d.setDate(d.getDate()+n); return key(d); };
@@ -736,16 +762,52 @@ function streak() {
   return n;
 }
 function stats() {
-  let gym = 0, food = 0, steps = 0;
-  const fr = dayFrac;
-  for (let n = 6; n >= 0; n--) {
-    const {m, P, g} = fr(shift(today(), -n));
-    if (g.length && frac(g, m) >= .8) gym++; if (frac(P.food, m) === 1) food++; if (m.steps) steps++;
+  const fr = dayFrac, t = today(), isT = cur === t, m = marks(), P = progOf(cur), DM = d => parse(d).toLocaleDateString('ru-RU', {day:'numeric', month:'short'}).replace('.', '');
+  /* сегодня: что за день и что делать дальше. Порядок: завтрак, зал, остальная еда, пункты дня */
+  const left = shown.filter(x => !x.it.opt && !isOn(x.it, m)), by = p => left.filter(x => x.part === p), food = by('food'), gym = by('gym');
+  const running = m.t0 && !m.t1, first1 = P.food[0] && food.find(x => x.it.id === P.food[0].id);
+  const nx = running && gym[0] ? gym[0] : first1 || gym[0] || food[0] || by('day')[0];
+  const w = workout(m, P), sub = m.rest ? 'День без зала' : 'Тренировка «' + w.name + '»' + (m.t1 > m.t0 ? ' · ' + span(m.t1 - m.t0) : running ? ' · идёт' : '');
+  const tabOf = {gym:'gym', food:'food', day:'rest'}, total = shown.filter(x => !x.it.opt).length;
+  $('#hm-now').innerHTML = `<p class="t">${isT ? 'Сегодня' : esc(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}).replace(/^./, c => c.toUpperCase()))}</p><p class="s">${esc(sub)}</p>` +
+    (!total ? '' : !left.length ? `<button class="go done" data-open="gym"><span>День закрыт полностью</span></button>`
+      : isT ? `<button class="go" data-open="${tabOf[nx.part]}"><span><small>Дальше</small>${esc(nx.it.t)}</span></button>`
+      : `<button class="go plain" data-open="gym"><span><small>Не сделано: ${left.length} из ${total}</small>Открыть этот день</span></button>`);
+  /* неделя: столбик — доля выполненного, точка — день тренировки */
+  const mon = shift(t, 1 - wd(t)); let wk = '', did = 0, plan = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = shift(mon, i), q = fr(d), tr = q.g.length > 0, f = d > t ? 0 : q.f; if (tr) plan++; if (d <= t && tr && frac(q.g, q.m) >= .8) did++;
+    wk += `<button data-d="${d}" class="${d === t ? 'now' : ''}${d === cur ? ' sel' : ''}"${d > t ? ' disabled' : ''} aria-label="${DM(d)}, выполнено ${Math.round(f*100)}%"><i><b style="height:${Math.round(f*100)}%"></b></i><span>${WD[i]}</span><u class="${tr && (d <= t ? S.days[d] : P.week) ? '' : 'no'}"></u></button>`;
   }
-  $('#s-gym').textContent = gym; $('#s-food').textContent = food; $('#s-steps').textContent = steps; $('#s-streak').textContent = streak();
+  $('#hm-week').innerHTML = wk;
+  $('#hm-weekn').textContent = 'Тренировок на этой неделе: ' + did + (P.week ? ' из ' + plan + ' по плану' : '') + '. Точка под днём — день тренировки.';
+  /* цифры */
+  let g30 = 0, f7 = 0; const durs = [];
+  for (let n = 29; n >= 0; n--) { const d = shift(t, -n), q = fr(d); if (!S.days[d]) continue;
+    if (q.g.length && frac(q.g, q.m) >= .8) g30++; if (n < 7 && frac(q.P.food, q.m) === 1) f7++; }
+  for (const d of Object.keys(S.days).sort()) { const x = S.days[d]; if (x.t1 > x.t0) durs.push([d, Math.round((x.t1 - x.t0) / 60000)]); }
+  const last = durs.slice(-8), avg = last.length ? Math.round(last.slice(-5).reduce((a, x) => a + x[1], 0) / last.slice(-5).length) : 0, hmm = n => Math.floor(n/60) + ':' + String(n%60).padStart(2, '0');
+  $('#s-gym').textContent = g30; $('#s-food').textContent = f7; $('#s-streak').textContent = streak(); $('#s-dur').textContent = avg ? hmm(avg) : '–';
+  /* время тренировок: до восьми последних */
+  $('#hm-dur-box').hidden = last.length < 2;
+  if (last.length >= 2) { const mx = Math.max(...last.map(x => x[1])); $('#hm-dur').innerHTML = last.map(x => `<div><em>${hmm(x[1])}</em><i class="goal"><b style="height:${Math.max(4, Math.round(x[1]/mx*100))}%"></b></i><span>${DM(x[0])}</span></div>`).join(''); }
+  /* шаги: неделя, яркий столбик — норма выполнена */
+  const goal = stepGoal(P), st = []; for (let n = 6; n >= 0; n--) { const d = shift(t, -n); st.push([d, (S.days[d] || {}).sn || 0]); }
+  $('#hm-steps-box').hidden = !st.some(x => x[1]);
+  if (st.some(x => x[1])) { const mx = Math.max(goal, ...st.map(x => x[1])); $('#hm-steps').innerHTML = st.map(x => `<div><em>${x[1] ? (x[1]/1000).toFixed(1).replace('.', ',') : '–'}</em><i class="${goal && x[1] >= goal ? 'goal' : ''}"><b style="height:${Math.round(x[1]/mx*100)}%"></b></i><span>${WD[wd(x[0])-1]}</span></div>`).join(''); }
+  /* последние рекорды: день, когда лучший рабочий подход превзошёл все прежние */
+  const best = {}, prs = [];
+  for (const d of Object.keys(S.days).sort()) { const x = S.days[d], PP = progOf(d); if (x.rest) continue;
+    for (const it of workout(x, PP).groups.flatMap(q => q.items)) { if (!(it.sets || []).length) continue;
+      let top = null; labels(it, x).forEach((_, i) => { if (!x[it.id+'-'+(i+1)]) return; const f = fact(it, x, i); if (f.u) return; if (!top || f.w > top.w || (f.w === top.w && f.r > top.r)) top = {w: f.w, r: f.r}; });
+      if (!top) continue; const b = best[it.id];
+      if (b && (top.w > b.w || (top.w === b.w && top.r > b.r))) prs.push({d, t: it.t, ...top});
+      if (!b || top.w > b.w || (top.w === b.w && top.r > b.r)) best[it.id] = top; } }
+  $('#hm-pr-box').hidden = !prs.length;
+  $('#hm-pr').innerHTML = prs.slice(-3).reverse().map(x => `<li><b>${esc(x.t)}</b><span>${x.w ? kg(x.w) + ' кг × ' : ''}${x.r} · ${DM(x.d)}</span></li>`).join('');
   /* календарь: пять недель, последняя — текущая */
-  const t = today(), start = shift(t, -((parse(t).getDay() + 6) % 7) - 28);
-  let h = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x => `<span>${x}</span>`).join('');
+  const start = shift(t, -((parse(t).getDay() + 6) % 7) - 28);
+  let h = WD.map(x => `<span>${x}</span>`).join('');
   for (let i = 0; i < 35; i++) {
     const d = shift(start, i), f = d > t ? 0 : fr(d).f;
     h += `<button class="cal${d === t ? ' now' : ''}${d === cur ? ' sel' : ''}${f > (UI.light ? .7 : .4) ? ' hi' : f ? ' lo' : ''}" data-d="${d}"${d > t ? ' disabled' : ''} style="background:rgba(var(--rgb),${f ? (.14 + .86*f).toFixed(2) : 0})" aria-label="${parse(d).toLocaleDateString('ru-RU', {day:'numeric', month:'long'})}, выполнено ${Math.round(f*100)}%">${parse(d).getDate()}</button>`;
@@ -755,10 +817,6 @@ function stats() {
   for (let n = 6; n >= 0; n--) { const d = shift(t, -n), mm = S.days[d] || {}, PP = progOf(d);
     mw += `<div><span>${WD[wd(d)-1]}</span>` + PP.food.filter(isMeal).map(it => `<i class="${isOn(it, mm) ? 'q' + ((mm.q || {})[it.id] || 0) : ''}"></i>`).join('') + '</div>'; }
   $('#mealweek').innerHTML = mw;
-  const c = {gym:[0,0], food:[0,0], day:[0,0]}, m = marks();
-  for (const {part, it} of shown) if (!it.opt) { c[part][1]++; if (isOn(it, m)) c[part][0]++; }
-  const one = (n, q) => n + ' ' + (q[1] ? q[0] + ' из ' + q[1] : 'нет');
-  $('#daysum').innerHTML = `<b>${esc(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}))}</b>${esc(one('Зал', c.gym) + ', ' + one('питание', c.food) + ', ' + one('день', c.day) + (m.t1 > m.t0 ? '. Тренировка ' + span(m.t1 - m.t0) : '') + '.')}<br><button data-open="gym">Открыть этот день</button>`;
 }
 
 function info() {
@@ -792,8 +850,9 @@ function report() {
   }
   const tail = [];
   const QN = ['', 'полезно', 'так себе', 'вредно'], qn = it => (m.q || {})[it.id] ? it.t + ' (' + QN[m.q[it.id]] + ')' : it.t;
-  for (const [name, list] of [['Питание', P.food], ['За день', P.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps')).map(qn); if (ok.length) tail.push(name + ': ' + ok.join(', ') + '.'); }
+  for (const [name, list] of [['Питание', P.food], ['За день', P.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps') && !(it.id === 'sleep' && sleepOf(m))).map(qn); if (ok.length) tail.push(name + ': ' + ok.join(', ') + '.'); }
   if (m.sn) tail.push('Шаги: ' + m.sn.toLocaleString('ru-RU') + '.');
+  if (sleepOf(m)) tail.push('Сон: ' + sleepText(m) + '.');
   if (m.bw) tail.push('Вес тела: ' + kg(m.bw) + ' кг.');
   if (m.note) tail.push('Заметка: ' + m.note);
   if (tail.length) out.push('', ...tail);
@@ -871,7 +930,8 @@ $('#main').addEventListener('change', e => {
   const i = e.target.dataset.i;
   if (!i || e.target.type !== 'checkbox') return;
   const x = shown.find(x => x.it.id === i); if (!x) return;
-  const ids = setIds(x.it, marks()), on = e.target.checked;
+  const sq = i === 'sleep' ? sleepOf(marks()) : null, ids = setIds(x.it, marks()), on = sq ? sq.ok : e.target.checked;
+  if (sq && on !== e.target.checked) say(on ? 'Сон засчитан по времени' : 'Сон не засчитан: нужно 8 часов и лечь до полуночи');
   const patch = Object.fromEntries((ids.length ? ids : [i]).map(id => [id, on]));
   if (!on && (marks().f || {})[i]) { const fs = {...marks().f}; delete fs[i]; patch.f = fs; }
   if (!on && (marks().q || {})[i]) { const q = {...marks().q}; delete q[i]; patch.q = q; }
@@ -960,8 +1020,9 @@ async function picture() {
   }
   const tail = [];
   const QN = ['', 'полезно', 'так себе', 'вредно'], qn = it => (m.q || {})[it.id] ? it.t + ' (' + QN[m.q[it.id]] + ')' : it.t;
-  for (const [name, list] of [['ПИТАНИЕ', Pr.food], ['ЗА ДЕНЬ', Pr.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps')).map(qn); if (ok.length) tail.push([name, ok.join(', ')]); }
+  for (const [name, list] of [['ПИТАНИЕ', Pr.food], ['ЗА ДЕНЬ', Pr.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps') && !(it.id === 'sleep' && sleepOf(m))).map(qn); if (ok.length) tail.push([name, ok.join(', ')]); }
   if (m.sn) tail.push(['ШАГИ', m.sn.toLocaleString('ru-RU')]);
+  if (sleepOf(m)) tail.push(['СОН', sleepText(m)]);
   if (m.bw) tail.push(['ВЕС ТЕЛА', kg(m.bw) + ' кг']);
   if (m.note) tail.push(['ЗАМЕТКА', m.note]);
   if (tail.length) box(() => { tail.forEach((t, i) => { if (i) y += 14; text(t[0], '500 20px ' + U, C.li, 40, ...inner); text(t[1], '400 27px ' + G, C.soft, 38, ...inner); }); });
@@ -1025,9 +1086,9 @@ $('#r-copy').addEventListener('click', async () => {
 $('#r-share').addEventListener('click', () => { navigator.share({text: $('#r-text').value}).catch(() => {}); });
 const go = d => { cur = d; selId = openId = focusId = null; build(); };
 /* разделы: на экране один, переключаются нижними вкладками и участками грифа в шапке */
-const TABS = {gym:'Тренировка', food:'Питание', rest:'День', stats:'Итоги', data:'Данные'};
-let tab = 'gym';
-try { const q = localStorage.getItem('zal-tab'); if (TABS[q]) tab = q; } catch {}
+const TABS = {gym:'Тренировка', food:'Питание', rest:'День', stats:'Главная', data:'Данные'};
+/* при запуске открывается главная; если тренировка сейчас идёт — сразу зал */
+let tab = (() => { const m = S.days[today()] || {}; return m.t0 && !m.t1 ? 'gym' : 'stats'; })();
 const pos = {};
 function setTab(t, keepScroll) {
   if (!TABS[t]) return;
@@ -1154,6 +1215,7 @@ function check(o) {
       else if (f === 't0' || f === 't1') { if (typeof v !== 'number' || !isFinite(v) || v < 0) return 'Некорректное время тренировки в дне ' + k; }
       else if (f === 'note') { if (typeof v !== 'string' || v.length > 1000) return 'Некорректная заметка в дне ' + k; }
       else if (f === 'sn') { if (!Number.isInteger(v) || v < 0 || v > 300000) return 'Некорректное число шагов в дне ' + k; }
+      else if (f === 'sb' || f === 'su') { if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return 'Некорректное время сна в дне ' + k; }
       else if (f === 'bw') { if (typeof v !== 'number' || !(v >= 20 && v <= 400)) return 'Некорректный вес тела в дне ' + k; }
       else if (typeof v !== 'boolean') return 'Некорректная отметка в дне ' + k;
     }
@@ -1205,7 +1267,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.5';
+const APP_V = '2.6';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1252,10 +1314,18 @@ function openHistory(it) {
 $('#h-no').addEventListener('click', () => $('#hist').close());
 
 /* замеры за день: шаги числом, вес тела, заметка */
+/* сон: засчитывается, если проспал не меньше SLEEP_H часов и лёг не позже полуночи (вечер считается с полудня) */
+const SLEEP_H = 8, SLEEP_FROM = 12 * 60, SLEEP_TO = 0;
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/, mins = v => +v.slice(0, 2) * 60 + +v.slice(3);
+const sleepOf = m => { if (!HM.test(m.sb || '') || !HM.test(m.su || '')) return null; const b = mins(m.sb), len = (mins(m.su) - b + 1440) % 1440, inWin = b >= SLEEP_FROM || b <= SLEEP_TO; return {len, inWin, long: len >= SLEEP_H * 60, ok: inWin && len >= SLEEP_H * 60}; };
+const sleepText = m => { const q = sleepOf(m); return q ? `${Math.floor(q.len/60)} ч${q.len%60 ? ' ' + q.len%60 + ' мин' : ''}, лёг в ${m.sb}` : ''; };
 const stepGoal = P => { const it = P.day.find(x => x.id === 'steps'); return it ? Math.round(num(String(it.t).replace(/\s/g, ''))) || 10000 : 0; };
 function measures() {
   const m = marks(), set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
-  set('#m-steps', m.sn ? String(m.sn) : ''); set('#m-bw', m.bw ? kg(m.bw) : ''); set('#m-note', m.note || '');
+  set('#m-steps', m.sn ? String(m.sn) : ''); set('#m-bw', m.bw ? kg(m.bw) : ''); set('#m-note', m.note || ''); set('#m-sb', m.sb || ''); set('#m-su', m.su || '');
+  const sl = sleepOf(m), hasSleep = progOf(cur).day.some(x => x.id === 'sleep');
+  $('#m-sl').textContent = sl ? 'Сон ' + sleepText(m) + '. ' + (sl.ok ? 'Засчитан.' : 'Не засчитан: ' + [!sl.long && 'меньше 8 часов', !sl.inWin && 'лёг позже полуночи'].filter(Boolean).join(', ') + '.')
+    : hasSleep ? 'Сон засчитывается, если спал 8 часов и больше и лёг не позже 00:00. Укажите время за прошлую ночь, и пункт «Сон» отметится сам.' : '';
   /* шаги в среднем и вес тела в статистике */
   const sn = []; for (let n = 6; n >= 0; n--) { const q = (S.days[shift(today(), -n)] || {}).sn; if (q) sn.push(q); }
   $('#s-extra').textContent = sn.length ? `Шаги в среднем за 7 дней: ${Math.round(sn.reduce((a,b) => a + b, 0) / sn.length).toLocaleString('ru-RU')} (дней с записью: ${sn.length}).` : '';
@@ -1272,11 +1342,15 @@ $('#m-steps').addEventListener('change', e => {
   if (g && n >= g) patch.steps = true;
   mark(patch);
 });
+for (const k of ['sb', 'su']) $('#m-' + k).addEventListener('change', e => {
+  const v = e.target.value, m = {...marks(), [k]: HM.test(v) ? v : undefined}, q = sleepOf(m), patch = {[k]: m[k]};
+  if (q && progOf(cur).day.some(x => x.id === 'sleep')) patch.sleep = q.ok;
+  mark(patch);
+});
 $('#m-bw').addEventListener('change', e => { const v = Math.round(num(e.target.value) * 10) / 10; mark({bw: v >= 20 && v <= 400 ? v : undefined}); });
 $('#m-note').addEventListener('change', e => mark({note: e.target.value.trim().slice(0, 500) || undefined}));
 
 /* расписание и виды тренировок (в режиме правки) */
-const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 function planBox(P, w) {
   const el = $('#plan'); el.hidden = !editing; if (!editing) return;
   const wk = P.week || {};
@@ -1340,6 +1414,7 @@ function table() {
     if (m.t1 > m.t0) rows.push([d, 'Время', 'Тренировка, мин', '', '', '', Math.round((m.t1 - m.t0) / 60000)]);
     if (m.sn) rows.push([d, 'Замер', 'Шаги', '', '', '', m.sn]);
     if (m.bw) rows.push([d, 'Замер', 'Вес тела, кг', '', '', '', kg(m.bw)]);
+    if (sleepOf(m)) rows.push([d, 'Замер', 'Сон, мин (лёг ' + m.sb + ', встал ' + m.su + ')', '', '', '', sleepOf(m).len]);
     if (m.note) rows.push([d, 'Заметка', m.note, '', '', '', '']);
   }
   return '\ufeff' + rows.map(r => r.map(c => { const t = String(c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';')).join('\r\n');
