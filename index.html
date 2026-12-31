@@ -160,14 +160,17 @@ li:last-child{border:0}
 .fnav button:disabled{opacity:.25}
 .fnav b{color:var(--ink);font-weight:600}
 /* начало и конец тренировки */
-.sess{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--well)}
+.sess{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--well)}
 .sess[hidden]{display:none}
 .sess p{flex:1;margin:0;line-height:1.2}
 .sess span{display:block;font-size:12px;color:var(--soft)}
 .sess b{display:block;font:700 18px "Unbounded",sans-serif;font-variant-numeric:tabular-nums;margin-top:2px}
 .sess b:empty{display:none}
 .sess button{min-height:38px;height:38px;padding:0 14px;border:1px solid var(--edge);border-radius:19px;font-size:13px;font-weight:600}
-.sess button[hidden]{display:none}
+.sess button[hidden],.adj[hidden]{display:none}
+.adj{flex:1 0 100%;display:flex;align-items:center;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.adj span{flex:1;font-size:12px;color:var(--soft)}
+.sess .adj button{width:46px;padding:0;font-variant-numeric:tabular-nums}
 #w-go{background:var(--li);border-color:var(--li);color:var(--on)}
 .sess.run{border-color:var(--li2)}
 .sess.run b{color:var(--li)}
@@ -203,7 +206,8 @@ dialog .stat b{font-size:20px}
     <div class="head"><h2>Зал</h2><button id="edit" aria-pressed="false">Править программу</button></div>
     <div class="chips" id="types" role="group" aria-label="Вид тренировки"></div>
     <div class="tools"><button id="b-focus" aria-pressed="false">По одному упражнению</button><button id="b-rep">Отчёт тренеру</button></div>
-    <div class="sess" id="sess"><p><span id="w-lab">Тренировка не начата</span><b id="w-time"></b></p><button id="w-reset" hidden>Сбросить</button><button id="w-go">Начать</button></div>
+    <div class="sess" id="sess"><p><span id="w-lab">Тренировка не начата</span><b id="w-time"></b></p><button id="w-reset" hidden>Сбросить</button><button id="w-go">Начать</button>
+      <div class="adj" id="w-adj" role="group" aria-label="Поправить время тренировки" hidden><span>Поправить время, мин</span><button data-adj="-5" aria-label="Убрать 5 минут">−5</button><button data-adj="-1" aria-label="Убрать 1 минуту">−1</button><button data-adj="1" aria-label="Добавить 1 минуту">+1</button><button data-adj="5" aria-label="Добавить 5 минут">+5</button></div></div>
     <p id="gym-off" hidden>Сегодня без зала. Остаются еда, шаги и сон.</p>
     <div id="gym-list"></div>
   </section>
@@ -440,6 +444,7 @@ function session() {
   $('#w-go').hidden = !isToday || !!m.t1;
   $('#w-go').textContent = run ? 'Закончить' : 'Начать';
   $('#w-reset').hidden = !m.t0;
+  $('#w-adj').hidden = !m.t0;
   if (run && isToday) sessTick = setInterval(() => { const n = marks(); if (running(n)) $('#w-time').textContent = clock(Date.now() - n.t0); }, 1000);
 }
 
@@ -778,6 +783,13 @@ $('#r-pic').addEventListener('click', () => {
     try { if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }, 'image/png');
+});
+/* поправить время: сдвигается начало тренировки, например если «Начать» нажали позже */
+$('#w-adj').addEventListener('click', e => {
+  const b = e.target.closest('[data-adj]'), m = marks(); if (!b || !m.t0) return;
+  const end = m.t1 || Date.now(), t0 = Math.min(end, m.t0 - (+b.dataset.adj) * 60000);
+  if (end - t0 > 12 * 3600000) return;
+  mark({t0});
 });
 /* начать, закончить, сбросить */
 $('#w-go').addEventListener('click', () => {
