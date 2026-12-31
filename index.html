@@ -524,6 +524,8 @@ function item(part, it, m, force) {
         `<div class="wt"><button data-f="w-2.5" aria-label="Вес минус 2,5">−2,5</button><button data-f="w-0.5" aria-label="Вес минус 0,5">−0,5</button><b>${kg(f.w)}</b><button data-f="w+0.5" aria-label="Вес плюс 0,5">+0,5</button><button data-f="w+2.5" aria-label="Вес плюс 2,5">+2,5</button><i>кг</i></div><button class="off" data-f="off">Снять</button></div>`;
     }
   }
+  if (!has && on && part === 'gym' && planMin(it) !== null)
+    h += `<div class="step"><span>Сколько минут получилось</span><div class="wt"><button data-t="-5" data-i="${id}" aria-label="Минус 5 минут">−5</button><button data-t="-1" data-i="${id}" aria-label="Минус 1 минута">−1</button><b>${doneMin(it, m)}</b><button data-t="1" data-i="${id}" aria-label="Плюс 1 минута">+1</button><button data-t="5" data-i="${id}" aria-label="Плюс 5 минут">+5</button><i>мин</i></div></div>`;
   return h + `<button class="ed" data-e="${id}">Изменить</button></li>`;
 }
 const plain = (part, items, m, gi) => '<ul>' + items.map(it => item(part, it, m)).join('') + '</ul>' + `<button class="ed add" data-a="${part}:${gi}">Добавить пункт</button>`;
@@ -534,7 +536,7 @@ let hold = null;
 function grab(el) {
   const d = el.dataset, li = el.closest('li');
   const id = li ? '#' + CSS.escape(li.id) + ' ' : '';
-  const sel = d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
+  const sel = d.t ? id + `[data-t="${d.t}"]` : d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
   if (!sel) return;
   hold = {sel, alt: [id + '[data-x]', id + '.txt'], top: el.getBoundingClientRect().top};
   setTimeout(() => { hold = null; }, 0);
@@ -635,25 +637,33 @@ function info() {
 }
 
 /* ---------- Отчёт тренеру и итог тренировки ---------- */
+/* пункты без подходов: если в описании есть минуты, их можно поправить после отметки */
+const MIN = /(\d+)(?:\s*[–-]\s*(\d+))?\s*мин[а-я]*\.?/;
+const planMin = it => { const q = MIN.exec(it.d || ''); return q ? +(q[2] || q[1]) : null; };
+const doneMin = (it, m) => { const f = (m.f || {})[it.id]; return f ? f.r : planMin(it); };
+/* что сделано по пункту, одной строкой; пусто, если не сделано */
+function doneText(it, m) {
+  if (labels(it, m).length) return factLine(it, m);
+  if (!m[it.id]) return '';
+  if (planMin(it) === null) return 'сделано';
+  const q = MIN.exec(it.d), after = it.d.slice(q.index + q[0].length), rest = (it.d.slice(0, q.index) + after).replace(/^[\s,.;:]+/, '').replace(/[\s.]+$/, '');
+  return doneMin(it, m) + ' мин' + (rest ? (/^\s*,/.test(after) ? ', ' : ' ') + rest : '');
+}
+const timeLine = m => m.t0 ? (dur(m) || '') + ' (' + hm(m.t0) + (m.t1 ? '–' + hm(m.t1) : ', ещё идёт') + ')' : '';
+/* только выполненное: зал по группам, питание, день, заметка */
 function report() {
-  const m = marks(), P = progOf(cur), w = workout(m, P), miss = [];
-  const out = ['Отчёт за ' + parse(cur).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) + '.', m.rest ? 'Без зала.' : 'Тренировка «' + w.name + '».' + (m.t0 ? ' Начало ' + hm(m.t0) + (m.t1 ? ', конец ' + hm(m.t1) : ', ещё идёт') + ', время ' + dur(m) + (m.adj ? ` (с поправкой ${m.adj > 0 ? '+' : '−'}${Math.abs(m.adj)} мин)` : '') + '.' : ''), ''];
+  const m = marks(), P = progOf(cur), w = workout(m, P);
+  const out = ['Отчёт за ' + parse(cur).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) + '.' + (m.rest ? ' Без зала.' : ' Тренировка «' + w.name + '»' + (timeLine(m) ? ', ' + timeLine(m) : '') + '.')];
   if (!m.rest) for (const g of w.groups) {
-    const rows = [];
-    for (const it of g.items) {
-      const l = labels(it, m).length ? factLine(it, m) : (m[it.id] ? 'сделано' : '');
-      if (l) rows.push('– ' + it.t + ': ' + l); else if (!it.opt) miss.push((g.h ? g.h + ': ' : '') + it.t);
-    }
-    if (rows.length) out.push(...(g.h ? [g.h + ':'] : []), ...rows);
+    const rows = g.items.map(it => [it.t, doneText(it, m)]).filter(x => x[1]).map(x => '– ' + x[0] + ': ' + x[1]);
+    if (rows.length) out.push('', ...(g.h ? [g.h + ':'] : []), ...rows);
   }
-  if (miss.length) out.push('', 'Не сделано: ' + miss.join(', ') + '.');
-  for (const [name, list] of [['Питание', P.food], ['За день', P.day]]) {
-    const no = must(list).filter(it => !isOn(it, m)).map(it => it.t);
-    out.push((name === 'Питание' ? '\n' : '') + name + ': ' + (must(list).length - no.length) + ' из ' + must(list).length + (no.length ? ' (нет: ' + no.join(', ') + ')' : '') + '.');
-  }
-  if (m.sn) out.push('Шаги: ' + m.sn.toLocaleString('ru-RU') + '.');
-  if (m.bw) out.push('Вес тела: ' + kg(m.bw) + ' кг.');
-  if (m.note) out.push('', 'Заметка: ' + m.note);
+  const tail = [];
+  for (const [name, list] of [['Питание', P.food], ['За день', P.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps')).map(it => it.t); if (ok.length) tail.push(name + ': ' + ok.join(', ') + '.'); }
+  if (m.sn) tail.push('Шаги: ' + m.sn.toLocaleString('ru-RU') + '.');
+  if (m.bw) tail.push('Вес тела: ' + kg(m.bw) + ' кг.');
+  if (m.note) tail.push('Заметка: ' + m.note);
+  if (tail.length) out.push('', ...tail);
   return out.join('\n');
 }
 function finish() {
@@ -732,6 +742,7 @@ $('#main').addEventListener('change', e => {
   const x = shown.find(x => x.it.id === i); if (!x) return;
   const ids = setIds(x.it, marks()), on = e.target.checked;
   const patch = Object.fromEntries((ids.length ? ids : [i]).map(id => [id, on]));
+  if (!on && (marks().f || {})[i]) { const fs = {...marks().f}; delete fs[i]; patch.f = fs; }
   if (on && x.part === 'gym') stamp(patch);
   if (on) { arm(); click(); }
   selId = null;
@@ -768,6 +779,7 @@ $('#main').addEventListener('click', e => {
     patch.x = xs; openId = x.it.id; mark(patch);
   } else if (d.o) { openId = openId === d.o ? null : d.o; selId = null; build(); }
   else if (d.n) { const g = shown.filter(x => x.part === 'gym'), i = g.findIndex(x => x.it.id === focusId) + (+d.n); if (g[i]) { focusId = g[i].it.id; selId = null; build(); } }
+  else if (d.t) { const x = of(d.i); if (!x) return; const n = Math.max(0, Math.min(600, doneMin(x.it, m) + (+d.t))); mark({f: {...(m.f || {}), [x.it.id]: {r: n, w: 0}}}); }
   else if (d.d) { go(d.d); scrollTo(0, 0); }
   else if (d.h) { const x = of(d.h); if (x) openHistory(x.it); }
 });
@@ -795,31 +807,20 @@ async function picture() {
   text('ОТЧЁТ О ТРЕНИРОВКЕ', '700 46px ' + U, C.ink, 56);
   text(parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'}).toUpperCase(), '700 30px ' + U, C.li, 44);
   y += 28;
-  let sets = 0, reps = 0;
-  const gym = m.rest ? [] : w.groups.flatMap(g => g.items);
-  for (const it of gym) labels(it, m).forEach((_,i) => { if (m[it.id+'-'+(i+1)]) { sets++; reps += fact(it, m, i).r; } });
-  const tiles = m.rest ? [['без зала', 'день отдыха']] : [[dur(m) || '—', m.t0 ? hm(m.t0) + (m.t1 ? '–' + hm(m.t1) : ', идёт') : 'время не засекалось'], [String(sets), 'подходы'], [String(reps), 'повторы']];
-  const tw = (W - 2*P - 24*(tiles.length - 1)) / tiles.length;
-  tiles.forEach((t, i) => { const tx = P + i*(tw + 24); ops.push({rect:[tx, y, tw, 150]}, {t:t[0], font:'700 ' + (t[0].length > 9 ? 30 : 38) + 'px ' + U, color:C.ink, x:tx + 28, y:y + 68}, {t:t[1], font:'400 24px ' + G, color:C.soft, x:tx + 28, y:y + 112}); });
-  y += 150 + 24;
-  const miss = [];
+  const head = m.rest ? 'Без зала' : ['Тренировка «' + w.name + '»', dur(m), m.t0 ? hm(m.t0) + (m.t1 ? '–' + hm(m.t1) : ', идёт') : ''].filter(Boolean).join(' · ');
+  y += 10; text(head, '600 30px ' + G, C.ink, 42); y += 28;
+  const inner = [P + IN, W - 2*P - 2*IN];
   if (!m.rest) for (const g of w.groups) {
-    const rows = g.items.map(it => [it, labels(it, m).length ? factLine(it, m) : (m[it.id] ? 'сделано' : '')]);
-    rows.filter(r => !r[1] && !r[0].opt).forEach(r => miss.push(r[0].t));
-    const done = rows.filter(r => r[1]); if (!done.length) continue;
-    box(() => { if (g.h) { text(g.h.toUpperCase(), '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN); y += 6; }
-      done.forEach((r, i) => { if (i) { y += 14; ops.push({line:[P + IN, y, W - P - IN]}); y += 18; } text(r[0].t, '600 30px ' + G, C.ink, 40, P + IN, W - 2*P - 2*IN); text(r[1], '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); }); });
+    const done = g.items.map(it => [it.t, doneText(it, m)]).filter(r => r[1]); if (!done.length) continue;
+    box(() => { if (g.h) { text(g.h.toUpperCase(), '500 20px ' + U, C.li, 40, ...inner); y += 6; }
+      done.forEach((r, i) => { if (i) { y += 14; ops.push({line:[P + IN, y, W - P - IN]}); y += 18; } text(r[0], '600 30px ' + G, C.ink, 40, ...inner); text(r[1], '400 27px ' + G, C.soft, 38, ...inner); }); });
   }
-  box(() => {
-    if (miss.length) { text('НЕ СДЕЛАНО', '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN); text(miss.join(', '), '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); y += 18; }
-    for (const [name, list] of [['ПИТАНИЕ', Pr.food], ['ЗА ДЕНЬ', Pr.day]]) {
-      const no = must(list).filter(it => !isOn(it, m)).map(it => it.t);
-      text(name, '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN);
-      text((must(list).length - no.length) + ' из ' + must(list).length + (no.length ? '. Нет: ' + no.join(', ') : ''), '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); y += 12;
-    }
-    y -= 12;
-    if (m.note) { y += 24; text('ЗАМЕТКА', '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN); text(m.note, '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); }
-  });
+  const tail = [];
+  for (const [name, list] of [['ПИТАНИЕ', Pr.food], ['ЗА ДЕНЬ', Pr.day]]) { const ok = list.filter(it => isOn(it, m) && !(m.sn && it.id === 'steps')).map(it => it.t); if (ok.length) tail.push([name, ok.join(', ')]); }
+  if (m.sn) tail.push(['ШАГИ', m.sn.toLocaleString('ru-RU')]);
+  if (m.bw) tail.push(['ВЕС ТЕЛА', kg(m.bw) + ' кг']);
+  if (m.note) tail.push(['ЗАМЕТКА', m.note]);
+  if (tail.length) box(() => { tail.forEach((t, i) => { if (i) y += 14; text(t[0], '500 20px ' + U, C.li, 40, ...inner); text(t[1], '400 27px ' + G, C.soft, 38, ...inner); }); });
   y += P - 24;
   cv.width = W; cv.height = Math.ceil(y);
   x.fillStyle = C.bg; x.fillRect(0, 0, W, cv.height);
@@ -1041,7 +1042,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.0';
+const APP_V = '2.1';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1163,7 +1164,7 @@ function table() {
     const P = progOf(d), m = eff(S.days[d], P, d);
     if (!m.rest) for (const it of workout(m, P).groups.flatMap(g => g.items)) {
       const ls = labels(it, m);
-      if (!ls.length) { if (m[it.id]) rows.push([d, 'Зал', it.t, '', '', '', 'сделано']); continue; }
+      if (!ls.length) { if (m[it.id]) rows.push([d, 'Зал', it.t, '', '', '', doneText(it, m)]); continue; }
       ls.forEach((_,i) => { if (m[it.id+'-'+(i+1)]) { const f = fact(it, m, i); rows.push([d, 'Зал', it.t, i+1, f.r || '', f.w ? kg(f.w) : '', '']); } });
     }
     for (const [name, list] of [['Питание', P.food], ['День', P.day]]) for (const it of list) if (isOn(it, m)) rows.push([d, name, it.t, '', '', '', 'сделано']);
