@@ -526,7 +526,7 @@ const DEF = {
   ],
   day: [
     {id:'steps', t:'10 000 шагов', d:'Прогулка и дорожка считаются вместе'},
-    {id:'sleep', t:'Сон', d:'8 часов и больше, лечь не позже 00:00'},
+    {id:'sleep', t:'Сон', d:'8 часов и больше'},
     {id:'pool', t:'Бассейн', d:'Удобнее в день отдыха', opt:true}
   ]
 };
@@ -1397,7 +1397,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.25';
+const APP_V = '2.26';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1444,10 +1444,10 @@ function openHistory(it) {
 $('#h-no').addEventListener('click', () => $('#hist').close());
 
 /* замеры за день: шаги числом, вес тела, заметка */
-/* сон: засчитывается, если проспал не меньше SLEEP_H часов и лёг не позже полуночи (вечер считается с полудня) */
+/* сон: засчитывается, если проспал не меньше SLEEP_H часов; во сколько лёг — не важно (условие «не позже 00:00» Илья снял 01.01.2027) */
 const SLEEP_H = 8, SLEEP_FROM = 12 * 60, SLEEP_TO = 0;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/, mins = v => +v.slice(0, 2) * 60 + +v.slice(3);
-const sleepOf = m => { if (!HM.test(m.sb || '') || !HM.test(m.su || '')) return null; const b = mins(m.sb), len = (mins(m.su) - b + 1440) % 1440, inWin = b >= SLEEP_FROM || b <= SLEEP_TO; return {len, inWin, long: len >= SLEEP_H * 60, ok: inWin && len >= SLEEP_H * 60}; };
+const sleepOf = m => { if (!HM.test(m.sb || '') || !HM.test(m.su || '')) return null; const b = mins(m.sb), len = (mins(m.su) - b + 1440) % 1440, inWin = true; return {len, inWin, long: len >= SLEEP_H * 60, ok: len >= SLEEP_H * 60}; };
 const sleepText = m => { const q = sleepOf(m); return q ? `${Math.floor(q.len/60)}\u00a0ч${q.len%60 ? ' ' + q.len%60 + '\u00a0мин' : ''}, лёг в\u00a0${m.sb}` : ''; };
 const stepGoal = P => { const it = P.day.find(x => x.id === 'steps'); return it ? Math.round(num(String(it.t).replace(/\s/g, ''))) || 10000 : 0; };
 function measures() {
@@ -1455,7 +1455,7 @@ function measures() {
   set('#m-steps', m.sn ? String(m.sn) : ''); set('#m-bw', m.bw ? kg(m.bw) : ''); set('#m-note', m.note || ''); set('#m-sb', m.sb || ''); set('#m-su', m.su || '');
   const sl = sleepOf(m), hasSleep = progOf(cur).day.some(x => x.id === 'sleep');
   $('#m-sl').textContent = sl ? 'Сон ' + sleepText(m) + '. ' + (sl.ok ? 'Засчитан.' : 'Не засчитан: ' + [!sl.long && 'меньше 8 часов', !sl.inWin && 'лёг позже полуночи'].filter(Boolean).join(', ') + '.')
-    : hasSleep ? 'Сон засчитывается, если спал 8 часов и больше и лёг не позже 00:00. Укажите время за прошлую ночь, и пункт «Сон» отметится сам.' : '';
+    : hasSleep ? 'Сон засчитывается, если спал 8 часов и больше. Укажите время за прошлую ночь, и пункт «Сон» отметится сам.' : '';
   /* шаги в среднем и вес тела в статистике */
   const sn = []; for (let n = 6; n >= 0; n--) { const q = (S.days[shift(today(), -n)] || {}).sn; if (q) sn.push(q); }
   const avgS = sn.length ? Math.round(sn.reduce((a,b) => a + b, 0) / sn.length) : 0, gS = stepGoal(progOf(cur));
@@ -2095,6 +2095,9 @@ function intro(force) {
 setTab(tab, true);
 /* разовое добавление «Бассейн, по желанию» в раздел «День» действующей программы — без замены правок Ильи. Если пункт потом удалить, он не вернётся */
 try { if (!localStorage.getItem('zal-mig-pool')) { const P = S.progs[S.cur]; if (P && Array.isArray(P.day) && !P.day.some(x => x.id === 'pool')) { P.day.push({id:'pool', t:'Бассейн', d:'Удобнее в день отдыха', opt:true}); keep(); } localStorage.setItem('zal-mig-pool', '1'); } } catch {}
+/* разово: условие «лечь не позже 00:00» снято — правим подпись пункта «Сон» и засчитываем прошлые ночи, где было 8 часов и больше */
+try { if (!localStorage.getItem('zal-mig-sleep8')) { for (const k in S.progs) for (const it of (S.progs[k].day || [])) if (it.id === 'sleep' && it.d === '8 часов и больше, лечь не позже 00:00') it.d = '8 часов и больше';
+  for (const d in S.days) { const m = S.days[d], q = sleepOf(m); if (q && q.ok && !m.sleep) m.sleep = true; } keep(); localStorage.setItem('zal-mig-sleep8', '1'); } } catch {}
 build(); run();
 intro();
 say(keep() ? 'Хранится на этом телефоне' : 'Не сохранено');
