@@ -131,12 +131,14 @@ li:last-child{border:0}
 .done b{text-decoration:none}
 .done .txt{opacity:.55}
 .done .txt b{text-decoration:line-through}
-.chip{display:grid;place-items:center;align-content:center;min-width:46px;height:44px;min-height:44px;padding:0 10px;border:1.5px solid var(--edge);border-radius:12px;font-size:14px;line-height:1.1;transition:background-color .15s}
+.chip{display:grid;place-items:center;align-content:center;min-width:56px;height:44px;min-height:44px;padding:0 5px;border:1.5px solid var(--edge);border-radius:12px;font-size:14px;line-height:1.1;transition:background-color .15s}
 .chip b{font-weight:600}
 .chip i{font-style:normal;font-size:10px;font-weight:500;opacity:.8}
 .chip.on{background:var(--li);border-color:var(--li);color:var(--on)}
 .chip.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--li2)}
-.chip.plus{border-style:dashed;color:var(--soft);min-width:44px;font-size:18px}
+.setbar{display:flex;align-items:center;gap:8px;margin:0 0 8px 38px;font-size:12px;color:var(--soft)}
+.setbar span{flex:1}
+.setbar button{min-height:32px;height:32px;padding:0 12px;border:1px dashed var(--edge);border-radius:16px;font-size:12px;color:var(--li)}
 @keyframes pop{0%{transform:scale(.82)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
 .chip.pop{animation:pop .28s}
 .last{margin:-4px 0 8px 38px;font-size:12px;color:var(--soft)}
@@ -145,7 +147,8 @@ li:last-child{border:0}
 .step div{display:flex;align-items:center;gap:4px}
 .step div button{width:38px;height:38px;min-height:38px;border:1px solid var(--edge);border-radius:10px;font-size:18px}
 .step .wt button{width:44px;font-size:12px;font-weight:600}
-.step .wt b{min-width:40px}
+.step .wt b{min-width:48px}
+.nextx{width:100%;height:44px;margin:0 0 12px;border:1px solid var(--li2);border-radius:22px;font-size:14px;font-weight:600;color:var(--li)}
 .step b{min-width:36px;text-align:center;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
 .step i{font-style:normal;color:var(--soft);font-size:12px;margin-left:2px}
 .step .off{margin-left:auto;min-height:38px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
@@ -443,12 +446,12 @@ function item(part, it, m, force) {
   if (open) {
     const lt = lastTime(it);
     if (lt) h += `<p class="last">Прошлый раз, ${esc(lt)}</p>`;
+    h += `<div class="setbar"><span>Подходов: ${ls.length}</span>` + (extra(it, m) ? `<button data-y="${id}" aria-label="Убрать добавленный подход">− подход</button>` : '') + `<button data-x="${id}" aria-label="Добавить подход на сегодня">+ подход</button></div>`;
     h += `<div class="sets" role="group" aria-label="Подходы: ${esc(it.t)}">` + ls.map((s,i) => {
       const k = it.id+'-'+(i+1), d = !!m[k], f = fact(it, m, i), cur_ = selId === it.id && selI === i;
-      return `<button class="chip${d ? ' on' : ''}${cur_ && d ? ' sel' : ''}${popKey === k ? ' pop' : ''}" data-k="${i}" data-i="${id}" aria-pressed="${d}" aria-label="Подход ${i+1}">` +
+      return `<button class="chip${d ? ' on' : ''}${cur_ && d ? ' sel' : ''}" data-k="${i}" data-i="${id}" aria-pressed="${d}" aria-label="Подход ${i+1}">` +
         (d && f.r ? `<b>${f.r}</b>${f.w ? `<i>${kg(f.w)} кг</i>` : ''}` : `<b>${esc(s)}</b>`) + '</button>';
-    }).join('') + `<button class="chip plus" data-x="${id}" aria-label="Добавить подход на сегодня">+</button>` +
-      (extra(it, m) ? `<button class="chip plus" data-y="${id}" aria-label="Убрать добавленный подход">−</button>` : '') + '</div>';
+    }).join('') + '</div>';
     if (selId === it.id && m[it.id+'-'+(selI+1)]) {
       const f = fact(it, m, selI);
       h += `<div class="step"><span>Подход ${selI+1}</span><div><button data-f="r-" aria-label="Меньше повторов">−</button><b>${f.r}</b><button data-f="r+" aria-label="Больше повторов">+</button><i>повт.</i></div>` +
@@ -459,6 +462,26 @@ function item(part, it, m, force) {
 }
 const plain = (part, items, m, gi) => '<ul>' + items.map(it => item(part, it, m)).join('') + '</ul>' + `<button class="ed add" data-a="${part}:${gi}">Добавить пункт</button>`;
 
+/* Якорь: кнопка, которую только что нажали. После перерисовки страница подкручивается так,
+   чтобы она осталась под пальцем, даже если выше что-то свернулось или раскрылось. */
+let hold = null;
+function grab(el) {
+  const d = el.dataset, li = el.closest('li');
+  const id = li ? '#' + CSS.escape(li.id) + ' ' : '';
+  const sel = d.k !== undefined ? id + `.chip[data-k="${d.k}"]` : d.f ? `.step [data-f="${d.f}"]` : d.x ? id + '[data-x]' : d.y ? id + '[data-y]' : d.o ? id + '.txt' : d.n ? '.fnav' : el.type === 'checkbox' ? '#' + CSS.escape(el.id) : '';
+  if (!sel) return;
+  hold = {sel, alt: [id + '[data-x]', id + '.txt'], top: el.getBoundingClientRect().top};
+  setTimeout(() => { hold = null; }, 0);
+}
+function settle() {
+  if (!hold) return;
+  const el = [hold.sel, ...hold.alt].map(q => q && document.querySelector(q)).find(Boolean);
+  if (el) { const dy = el.getBoundingClientRect().top - hold.top; if (Math.abs(dy) > 1) scrollBy(0, dy); }
+}
+for (const type of ['click', 'change']) document.getElementById('main').addEventListener(type, e => {
+  const el = type === 'change' ? e.target : e.target.closest('button');
+  if (el && !el.classList.contains('ed') && (type === 'click' || el.type === 'checkbox')) grab(el);
+}, true);
 function build() {
   const m = marks(), P = progOf(cur), w = workout(m, P), isToday = cur === today();
   if (!isToday) editing = false;
@@ -474,7 +497,7 @@ function build() {
     if (i < 0) { i = gym.findIndex(x => !isOn(x.it, m)); if (i < 0) i = gym.length - 1; focusId = gym[i].it.id; }
     const x = gym[i], nx = gym[i+1];
     gh = `<div class="fnav"><button data-n="-1" aria-label="Предыдущее упражнение"${i ? '' : ' disabled'}>‹</button><span><b>${i+1} из ${gym.length}</b>${x.g.h ? ' · ' + esc(x.g.h) : ''}` +
-      `${nx ? '<br>Далее: ' + esc(nx.it.t) : ''}</span><button data-n="1" aria-label="Следующее упражнение"${nx ? '' : ' disabled'}>›</button></div><ul>${item('gym', x.it, m, true)}</ul>`;
+      `${nx ? '<br>Далее: ' + esc(nx.it.t) : ''}</span><button data-n="1" aria-label="Следующее упражнение"${nx ? '' : ' disabled'}>›</button></div><ul>${item('gym', x.it, m, true)}</ul>` + (nx && isOn(x.it, m) ? `<button class="nextx" data-n="1">Далее: ${esc(nx.it.t)}</button>` : '');
   } else if (!m.rest) gh = w.groups.map((g,gi) => (g.h ? `<h3>${esc(g.h)}</h3>` : '') + (g.note ? `<p class="note">${esc(g.note)}</p>` : '') + plain('gym', g.items, m, gi)).join('');
   $('#gym-list').innerHTML = gh;
   $('#food-list').innerHTML = plain('food', P.food, m, 0);
@@ -505,6 +528,9 @@ function build() {
   }
   const all = shown.length;
   $('#count').textContent = all && done === all ? `Всё сделано: ${done} из ${all}` : `Сделано ${done} из ${all}`;
+  settle();
+  /* анимация включается после подкрутки, иначе её начальный масштаб сбивает расчёт положения */
+  if (popKey) { const i = popKey.lastIndexOf('-'), el = document.querySelector('#' + CSS.escape('li-' + popKey.slice(0, i)) + ` .chip[data-k="${popKey.slice(i + 1) - 1}"]`); if (el) el.classList.add('pop'); }
   popKey = null;
   stats(); info();
 }
@@ -657,7 +683,6 @@ $('#main').addEventListener('click', e => {
     mark(stamp({[k]: true, f: {...(m.f||{}), [k]: f}}));
     const now = marks(), full = isOn(it, now);
     if (x.part === 'gym') start(full ? 150 : 120, full ? 'Отдых между упражнениями' : 'Отдых между подходами');
-    if (full && UI.focus) { const nx = shown.find(y => y.part === 'gym' && !isOn(y.it, now)); if (nx) { focusId = nx.it.id; selId = null; build(); } }
   } else if (d.f) {                              /* повторы и вес выбранного подхода */
     const x = of(selId); if (!x) return;
     const k = selId+'-'+(selI+1), f = {...fact(x.it, m, selI)}, fs = {...(m.f||{})};
