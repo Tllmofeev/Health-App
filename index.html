@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.9.2';
+const APP_V = '2.9.3';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1619,6 +1619,8 @@ function intro(force) {
   const halo2 = mk('g', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 13 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .1 : .13}, scene), halo1 = mk('g', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 5.5 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .16 : .22}, scene), fig = mk('g', {fill: 'url(#ib)'}, scene);
   const layers = [halo2, halo1, fig].map(g => Array.from({length: 16}, () => mk('path', {}, g)));
   const trail = [0, 1, 2].map(i => mk('rect', {fill: 'var(--li2)', opacity: 0}));
+  const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const sparks = Array.from({length: 22}, () => mk('circle', {fill: top, opacity: 0}));
   const rings = [0, 1, 2].map(() => mk('rect', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 2, opacity: 0}));
   const bar = mk('g', {}), bp = [0, 1, 2, 3, 4].map(i => mk('rect', {fill: i % 4 ? 'var(--li2)' : 'var(--li)'}, bar)), grip = [0, 1].map(() => mk('circle', {r: 3.8 * u, fill: top, opacity: 0}));
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k;
@@ -1663,20 +1665,30 @@ function intro(force) {
     else if (t < T.grab) { const q = io(seg(t, T.in, T.grab)); s = q; const r = shOf(s, 0) + 50 * u; hy = Math.min(floorBar, L(r, floorBar, out(seg(t, T.in, T.grab - 80)))); hx = L(22, 30, q); }   /* сел и взялся */
     else if (t < T.clean) { const q = seg(t, T.grab, T.clean); s = 1 - io(q); held = 1; hx = L(30, 27, q);                          /* подъём на грудь */
       const rack = shOf(s, 0) - 1 * u, hang = Math.min(floorBar, shOf(s, 0) + 54 * u); barY = L(hang, rack, io(seg(q, .35, 1))); hy = barY; }
-    else if (t < T.hold) { const dn = io(seg(t, T.clean + 60, T.d1)), upq = io(seg(t, T.d1, T.u1)); s = t < T.d1 ? dn : 1 - upq; held = 1; hx = 27; barY = shOf(s, 0) - 1 * u; hy = barY; }   /* первый присед целиком */
+    else if (t < T.hold) { const dn = io(seg(t, T.clean + 60, T.d1)), upq = out(seg(t, T.d1 + 40, T.u1 - 120)); s = t < T.d1 ? dn : 1 - upq; held = 1; hx = 27; barY = shOf(s, 0) - 1 * u; hy = barY; }   /* первый присед целиком */
     else if (t < T.coil) { s = io(seg(t, T.hold, T.d2)) * 1.0; held = 1; hx = 27; barY = shOf(s, 0) - 1 * u + (t > T.d2 ? 1.5 * u * seg(t, T.d2, T.coil) : 0); hy = barY; }                 /* второй вниз и пружина */
     else if (t < T.drive) { const q = seg(t, T.coil, T.drive); s = 1 - out(q); up = 9 * u * inn(seg(q, .55, 1)); held = 1; hx = 27;                   /* взрыв: ноги, потом руки */
       const rack = shOf(s, up) - 1 * u, lock = shOf(s, up) - 50 * u; barY = L(rack, lock, inn(seg(q, .35, 1))); hy = barY; }
     else { const q = seg(t, T.drive, T.fly), a = seg(t, T.drive, T.drive + 260), from = shOf(0, 9 * u) - 50 * u;
       up = 9 * u * (1 - io(a)); s = .16 * Math.sin(Math.PI * seg(t, T.drive + 200, T.drive + 520));                    /* приземлился, чуть подсел */
-      k = io(q); barX = L(cx, tx, io(q)); barY = L(from, ty, 1 - Math.pow(1 - q, 2.4)) + (q >= 1 ? -5 * Math.exp(-(t - T.fly) / 90) * Math.sin((t - T.fly) / 38) : 0);
+      k = io(seg(q, .55, 1)); barX = L(cx, tx, io(q)); barY = L(from, ty, 1 - Math.pow(1 - q, 2.4)) + (q >= 1 ? -5 * Math.exp(-(t - T.fly) / 90) * Math.sin((t - T.fly) / 38) : 0);
       const dr = io(seg(t, T.drive + 320, T.drive + 760)); hy = L(shOf(s, up) - 50 * u, shOf(s, up) + 50 * u, dr); hx = L(27, 22, dr); }
     pose(s, up, hx, hy); drawBar(barX, barY, k); grip.forEach(g => g.setAttribute('opacity', held));
+    /* динамика: гриф в полёте делает оборот, камера наезжает и вздрагивает на толчке, пол вспыхивает на каждом подъёме */
+    const fq = seg(t, T.drive, T.fly), rot = t > T.drive && fq < .72 ? 360 * io(seg(fq, 0, .72)) : 0; bar.setAttribute('transform', rot ? `rotate(${F(rot)} ${F(barX)} ${F(barY)})` : '');
+    const zoom = 1 + .05 * io(seg(t, T.in, T.hold)) + .07 * io(seg(t, T.hold, T.coil)) - .1 * out(seg(t, T.drive - 40, T.drive + 300)), sh = t > T.coil + 150 && t < T.coil + 420 ? (1 - seg(t, T.coil + 150, T.coil + 420)) * 3.2 : 0;
+    const stretch = 1 + .05 * Math.sin(Math.PI * seg(t, T.coil + 60, T.drive + 40)) - .035 * Math.sin(Math.PI * seg(t, T.drive + 200, T.drive + 420));
+    scene.setAttribute('transform', `translate(${F(cx + Math.sin(t / 11) * sh)} ${F(fy + Math.cos(t / 9) * sh + 26 * io(seg(t, T.drive, T.fly)))}) scale(${zoom.toFixed(3)} ${(zoom * stretch).toFixed(3)}) translate(${-cx} ${-fy})`);
+    const held2 = `translate(${F(cx)} ${F(fy)}) scale(${zoom.toFixed(3)}) translate(${-cx} ${-fy})`; if (t < T.drive) { bar.setAttribute('transform', held2); grip.forEach(g => g.setAttribute('transform', held2)); }
+    sparks.forEach((c, i) => { const a = i < 10, st = a ? T.drive - 30 : T.fly, q = seg(t, st, st + (a ? 520 : 600)); if (q <= 0 || q >= 1) return c.setAttribute('opacity', 0);
+      const sd = i % 2 ? 1 : -1, ang = a ? (-Math.PI / 2 + (rnd(i, 1) - .5) * 1.5) : (sd > 0 ? 0 : Math.PI) + (rnd(i, 2) - .5) * 1.3, v = (a ? 70 : 95) * (.5 + rnd(i, 3)) * u, e = out(q);
+      const ox = a ? cx + sd * 27 * u * zoom : (sd > 0 ? B.right - 6 : B.left + 6), oy = a ? shOf(0, 9 * u) - 50 * u : ty;
+      set(c, {cx: F(ox + Math.cos(ang) * v * e), cy: F(oy + Math.sin(ang) * v * e + (a ? 60 * u : 34) * q * q), r: F((1 + 1.6 * rnd(i, 4)) * (1 - q * .6)), opacity: (.9 * (1 - q)).toFixed(2)}); });
     /* шлейф за летящим грифом */
     hist.push([t, barX, barY, k]); while (hist.length > 14) hist.shift();
-    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive && t < T.fly && h; if (!on) return r.setAttribute('opacity', 0); const w = barW(h[3]) * .8; set(r, {x: F(h[1] - w / 2), y: F(h[2] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
+    trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive + (T.fly - T.drive) * .72 && t < T.fly && h; if (!on) return r.setAttribute('opacity', 0); const w = barW(h[3]) * .8; set(r, {x: F(h[1] - w / 2), y: F(h[2] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
     /* вспышка пола в момент толчка */
-    const pq = seg(t, T.coil + 120, T.coil + 620); set(pulse, {rx: F((50 + 120 * out(pq)) * u), ry: F((7 + 16 * out(pq)) * u), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0}); glow.setAttribute('opacity', (1 + .6 * Math.sin(Math.PI * seg(t, T.coil, T.coil + 500))).toFixed(2));
+    const pq = seg(t, T.coil + 120, T.coil + 620); set(pulse, {rx: F((50 + 120 * out(pq)) * u), ry: F((7 + 16 * out(pq)) * u), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0}); glow.setAttribute('opacity', (1 + .35 * Math.sin(Math.PI * seg(t, T.grab, T.grab + 420)) + .4 * Math.sin(Math.PI * seg(t, T.d1, T.d1 + 420)) + .8 * Math.sin(Math.PI * seg(t, T.coil, T.coil + 500))).toFixed(2));
     scene.style.opacity = Math.min(seg(t, 0, 350), 1 - seg(t, T.fly - 330, T.fly - 20));
     bar.style.opacity = Math.min(seg(t, 0, 350), 1 - seg(t, T.fly + 220, T.fly + 520));
     if (t >= T.fly) { land(); box.style.background = 'transparent'; box.style.pointerEvents = 'none';
