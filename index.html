@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.14';
+const APP_V = '2.14.1';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1638,15 +1638,21 @@ function intro(force) {
     const nx = -dy / d, ny = dx / d; return `M${F(a[0] + nx * r1)} ${F(a[1] + ny * r1)}A${F(r1)} ${F(r1)} 0 0 1 ${F(a[0] - nx * r1)} ${F(a[1] - ny * r1)}L${F(b[0] - nx * r2)} ${F(b[1] - ny * r2)}A${F(r2)} ${F(r2)} 0 0 1 ${F(b[0] + nx * r2)} ${F(b[1] + ny * r2)}Z`; };
   const ell = (C, rx, ry, rot) => { const c = P(C), co = Math.cos(rot), si = Math.sin(rot), x1 = c[0] - rx * co, y1 = c[1] - rx * si, x2 = c[0] + rx * co, y2 = c[1] + rx * si, r = F(rot / D); return `M${F(x1)} ${F(y1)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x2)} ${F(y2)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x1)} ${F(y1)}Z`; };
   /* окружение видно чуть сверху (PITCH) и с лёгкой перспективой: ближнее крупнее и размытее, дальнее мельче */
-  const PITCH = .19, RING = 68, motes = Array.from({length: 40}, (_, i) => { const big = i % 6 === 0; return {a: rnd(i, 11) * 6.283, rad: 42 + 235 * Math.pow(rnd(i, 12), .8), y: 4 + 220 * rnd(i, 13), vy: 1.2 + 3.2 * rnd(i, 14), r: big ? 5 + 5 * rnd(i, 15) : .9 + 2 * rnd(i, 15), ph: rnd(i, 16) * 6.283, big, front: null, el: mk('circle', {fill: 'url(#ibk)'}, envB)}; });
+  const PITCH = .19, RING = 68, Y0 = -(H - fy) / u - 12, YS = H / u + 24;      /* пылинки занимают весь экран по высоте, от пола под стопами до шапки */
+  /* размеры от искры до большого пятна: 45% мелкие, 35% средние, 15% крупные, 5% огромные и тусклые; глубина от вплотную к камере до далеко за спиной */
+  const motes = Array.from({length: 58}, (_, i) => { const q = rnd(i, 15), k = rnd(i, 17), r = k < .45 ? .45 + .7 * q : k < .8 ? 1.2 + 2 * q : k < .95 ? 4.5 + 6 * q : 13 + 9 * q;
+    return {a: rnd(i, 11) * 6.283, rad: 34 + 500 * Math.pow(rnd(i, 12), 1.15), y: rnd(i, 13) * YS, vy: (1 + 3.4 * rnd(i, 14)) * (r > 4 ? .5 : 1), r, big: r > 4, ph: rnd(i, 16) * 6.283, front: null, el: mk('circle', {fill: 'url(#ibk)'}, envB)}; });
   const env = ts => {
     set(ringC, {rx: F(RING * u), ry: F(RING * u * PITCH)}); let far = '', near = '';
     for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283, ln = i % 9 === 0 ? 13 : i % 3 === 0 ? 6 : 3, co = Math.cos(a), si = Math.sin(a), dz = -co * sn + si * cs, pt = rr => `${F(cx + (rr * co * cs + rr * si * sn) * u)} ${F(fy + rr * dz * PITCH * u)}`;
       const d = `M${pt(RING)}L${pt(RING + ln)}`; if (dz > 0) near += d; else far += d; }
     ringF.setAttribute('d', far); ringN.setAttribute('d', near);
-    for (const m of motes) { const a = m.a + ts * .035 * (m.big ? -1 : 1), y = (m.y + m.vy * ts) % 226, x = m.rad * Math.cos(a), z = m.rad * Math.sin(a), dz = -x * sn + z * cs, f = 1 + dz * .0012;
-      const X = cx + (x * cs + z * sn) * u * f, Y = fy - y * u * f + dz * PITCH * u, rr = (m.r + Math.abs(dz) * (m.big ? .11 : .075)) * u * f, edge = Math.min(1, y / 14, (226 - y) / 30);
-      const op = Math.max(0, Math.min(.9, (m.big ? .34 : .95) * m.r * u / rr + .05) * (.72 + .28 * Math.sin(ts * 1.4 + m.ph)) * edge * (UI.light ? .75 : 1));
+    for (const m of motes) { const a = m.a + ts * .03 * (m.big ? -1 : 1), y = Y0 + (m.y + m.vy * ts) % YS, x = m.rad * Math.cos(a), z = m.rad * Math.sin(a), dz = -x * sn + z * cs, f = Math.max(.35, 1 + dz * .0011);
+      const X = cx + (x * cs + z * sn) * u * f, Y = fy - y * u * f + dz * PITCH * u * .5;
+      /* не в фокусе всё, что далеко от атлета: ближнее к камере расплывается сильно, дальнее — слабее и остаётся мелким */
+      const rr = (m.r + (dz > 0 ? dz * .1 : -dz * .022)) * u * f, edge = Math.min(1, (y - Y0) / 16, (Y0 + YS - y) / 26);
+      const op = Math.max(0, Math.min(.92, (m.big ? .3 : 1) * m.r * u * f / rr + (m.big ? .03 : .1)) * (.7 + .3 * Math.sin(ts * 1.5 + m.ph)) * edge * (UI.light ? .75 : 1));
+      if (X < -rr || X > W + rr || Y < -rr || Y > H + rr) { m.el.setAttribute('opacity', 0); continue; }
       set(m.el, {cx: F(X), cy: F(Y), r: F(rr), opacity: op.toFixed(2)}); const fr = dz > 14; if (fr !== m.front) { m.front = fr; (fr ? envF : envB).append(m.el); } } };
   /* пропорции по классической фигуре в восемь голов: ноги — половина роста, узкая стойка, руки до середины бедра */
   const SHIN = 40, THIGH = 44, SPINE = 56, UP = 30, FORE = 27, GX = 27;
