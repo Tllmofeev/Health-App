@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Health">
 <meta name="theme-color" content="#050507">
-<script>try{var u=JSON.parse(localStorage.getItem("zal-ui"))||{};if(u.light){document.documentElement.dataset.theme="light";document.querySelector("meta[name=theme-color]").content="#f5f2fb"}if(u.noIntro||matchMedia("(prefers-reduced-motion:reduce)").matches)document.documentElement.classList.add("nointro")}catch(e){}</script>
+<script>try{var u=JSON.parse(localStorage.getItem("zal-ui"))||{};if(u.manual?u.light:matchMedia("(prefers-color-scheme:light)").matches){document.documentElement.dataset.theme="light";document.querySelector("meta[name=theme-color]").content="#f5f2fb"}if(u.noIntro||matchMedia("(prefers-reduced-motion:reduce)").matches)document.documentElement.classList.add("nointro")}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -203,6 +203,10 @@ span.dg{display:inline-block;width:.64em;height:auto;margin:0;padding:0;backgrou
 .stat b,#hm-now .t,.sess b,#t-left{font-variant-numeric:tabular-nums}
 /* заголовки без повисших слов, абзацы без коротких хвостов */
 h2,h3,#hm-now .t,dialog h2{text-wrap:balance} p,.note,li span{text-wrap:pretty}
+#hm-plan{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:8px 0 4px}
+#hm-plan button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:50px;padding:2px 0;border:1px solid var(--line);border-radius:11px;font-size:11px;color:var(--soft)}
+#hm-plan b{font-size:14px;font-weight:600;color:var(--ink)} #hm-plan i{font-style:normal;font-size:9.5px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hm-plan .rest{border-color:var(--li2);background:var(--press)} #hm-plan .rest i{color:var(--li);font-weight:600} #hm-plan .w i{color:var(--ink)}
 #hm-hints[hidden]{display:none} #hm-hints ul{margin:6px 0 0;padding:0;list-style:none} #hm-hints li{padding:6px 0 6px 16px;position:relative;font-size:13px;color:var(--soft)} #hm-hints li::before{content:"";position:absolute;left:2px;top:13px;width:5px;height:5px;border-radius:50%;background:var(--li2)}
 #hm-now .r{margin:8px 0 0;font-size:13px;color:var(--soft)}
 .step{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px 38px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--well);font-size:13px}
@@ -346,6 +350,9 @@ dialog .stat b{font-size:20px}
     <h3>Неделя</h3>
     <div id="hm-week" class="bars" role="group" aria-label="Неделя: высота столбика показывает, сколько выполнено за день"></div>
     <p class="note" id="hm-weekn"></p>
+    <h3>Ближайшие 14 дней</h3>
+    <div id="hm-plan" role="group" aria-label="План: нажмите на день, чтобы отметить отдых"></div>
+    <p class="note" id="hm-plann">Нажмите на день, чтобы запланировать отдых. Повторное нажатие снимает.</p>
     <div class="stat">
       <p><b id="s-streak">0</b>серия, дней подряд</p>
       <p><b id="s-gym">0</b>тренировок за 30 дней</p>
@@ -612,8 +619,10 @@ function setProgram(p) {
 }
 
 /* ---------- Настройки интерфейса (отдельно от отметок) ---------- */
-let UI = {sound:true, focus:false, light:false, noIntro:false};
-try { const u = JSON.parse(localStorage.getItem('zal-ui')); if (u && typeof u === 'object') UI = {sound: u.sound !== false, focus: !!u.focus, light: !!u.light, noIntro: !!u.noIntro}; } catch {}
+/* тема: manual = false — как в телефоне (light тогда повторяет систему), manual = true — выбрана вручную */
+const SYS = matchMedia('(prefers-color-scheme:light)');
+let UI = {sound:true, focus:false, light:SYS.matches, manual:false, noIntro:false};
+try { const u = JSON.parse(localStorage.getItem('zal-ui')); if (u && typeof u === 'object') UI = {sound: u.sound !== false, focus: !!u.focus, manual: !!u.manual, light: u.manual ? !!u.light : SYS.matches, noIntro: !!u.noIntro}; } catch {}
 function theme() {
   if (UI.light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
   const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = UI.light ? '#f5f2fb' : '#050507';
@@ -792,7 +801,7 @@ function build() {
   $('#edit2').hidden = $('#b-meal').hidden = !isToday; $('#edit2').textContent = editing ? 'Готово' : 'Править список'; $('#edit2').setAttribute('aria-pressed', editing);
   $('#b-focus').setAttribute('aria-pressed', UI.focus);
   $('#b-snd').textContent = 'Звук: ' + (UI.sound ? 'включён' : 'выключен');
-  $('#b-theme').textContent = 'Тема: ' + (UI.light ? 'светлая' : 'тёмная');
+  $('#b-theme').textContent = 'Тема: ' + (!UI.manual ? 'как в телефоне' : UI.light ? 'светлая' : 'тёмная');
   $('#b-intro').textContent = 'Заставка: ' + (UI.noIntro ? 'выключена' : 'включена');
   session();
   const t = parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'});
@@ -867,6 +876,10 @@ function stats() {
   let was7 = 0, any7 = false; for (let i = 0; i < wd(t); i++) { const d = shift(mon, i - 7), q = fr(d); if (S.days[d]) any7 = true; if (S.days[d] && q.g.length && frac(q.g, q.m) >= .8) was7++; }
   const cmp = !any7 ? '' : did > was7 ? ` Это на ${did - was7} больше, чем к этому дню на прошлой неделе.` : did < was7 ? ` К этому дню на прошлой неделе было ${was7}.` : did ? ' Столько же, сколько к этому дню на прошлой неделе.' : '';
   $('#hm-weekn').textContent = 'Тренировок на этой неделе: ' + did + (P.week ? ' из ' + plan + ' по плану' : '') + '.' + cmp + ' Точка под днём — день тренировки.';
+  /* ближайшие две недели: что запланировано; нажатие ставит или снимает отдых */
+  let pl = ''; for (let n = 1; n <= 14; n++) { const d = shift(t, n), PP = progOf(d), mm = eff(S.days[d] || {}, PP, d), own = (S.days[d] || {}).rest === true, name = mm.none ? '—' : mm.rest ? 'отдых' : workout(mm, PP).name;
+    pl += `<button data-rest="${d}" class="${mm.none ? '' : mm.rest ? 'rest' : 'w'}" aria-pressed="${own}" aria-label="${DM(d)}: ${mm.none ? 'не запланировано' : mm.rest ? 'отдых' : 'тренировка ' + esc(name)}">${WD[wd(d)-1]}<b>${parse(d).getDate()}</b><i>${esc(name)}</i></button>`; }
+  $('#hm-plan').innerHTML = pl;
   /* цифры */
   let g30 = 0, f7 = 0; const durs = [];
   for (let n = 29; n >= 0; n--) { const d = shift(t, -n), q = fr(d); if (!S.days[d]) continue;
@@ -1087,6 +1100,9 @@ $('#main').addEventListener('click', e => {
   } else if (d.o) { openId = openId === d.o ? null : d.o; selId = null; build(); }
   else if (d.n) { const g = shown.filter(x => x.part === 'gym'), i = g.findIndex(x => x.it.id === focusId) + (+d.n); if (g[i]) { focusId = g[i].it.id; selId = null; build(); } }
   else if (d.t) { const x = of(d.i); if (!x) return; const n = Math.max(0, Math.min(600, doneMin(x.it, m) + (+d.t))); mark({f: {...(m.f || {}), [x.it.id]: {r: n, w: 0}}}); }
+  else if (d.rest) { const day = S.days[d.rest] || (S.days[d.rest] = {}); if (!day.p || !S.progs[day.p]) day.p = S.cur;      /* отдых на будущий день: поставить или снять */
+    if (day.rest === true) delete day.rest; else { day.rest = true; delete day.w; } if (Object.keys(day).every(k => k === 'p')) delete S.days[d.rest];
+    say(keep() ? 'Сохранено' : 'Не сохранено'); build(); }
   else if (d.d) { go(d.d); }
   else if (d.open) { setTab(d.open); }
   else if (d.h) { const x = of(d.h); if (x) openHistory(x.it); }
@@ -1099,7 +1115,12 @@ $('#types').addEventListener('click', e => {
   mark(b.dataset.w ? {rest:false, w:b.dataset.w} : {rest:true});
 });
 $('#b-focus').addEventListener('click', () => { UI.focus = !UI.focus; focusId = selId = null; keepUI(); build(); });
-$('#b-theme').addEventListener('click', () => { UI.light = !UI.light; keepUI(); theme(); build(); });
+/* по кругу: как в телефоне — светлая — тёмная */
+$('#b-theme').addEventListener('click', () => { if (!UI.manual) { UI.manual = true; UI.light = true; } else if (UI.light) UI.light = false; else { UI.manual = false; UI.light = SYS.matches; } keepUI(); theme(); build(); try { restScene.redraw(); } catch {} });
+/* телефон сменил оформление — приложение меняет его сразу, если тема не выбрана вручную */
+const sysTheme = () => { if (UI.manual || UI.light === SYS.matches) return; UI.light = SYS.matches; keepUI(); theme(); build(); try { restScene.redraw(); } catch {} };
+if (SYS.addEventListener) SYS.addEventListener('change', sysTheme); else if (SYS.addListener) SYS.addListener(sysTheme);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sysTheme(); });
 $('#b-intro').addEventListener('click', () => { UI.noIntro = !UI.noIntro; keepUI(); build(); if (!UI.noIntro) intro(true); });
 $('#b-snd').addEventListener('click', () => { UI.sound = !UI.sound; keepUI(); if (UI.sound) { arm(); click(); } build(); });
 /* сводка картинкой в цветах текущей темы */
@@ -1364,7 +1385,7 @@ $('#f-imp').addEventListener('change', async e => {
   locked = false;
   S = {days:clone(d.days), progs:clone(d.progs), cur:d.cur, pv:d.pv||0, custom:!!d.custom, skip:d.skip||0};
   for (const k in S.days) if (!S.days[k].p) S.days[k].p = S.cur;
-  if (keep()) { if (d.ui) { UI = {sound: d.ui.sound !== false, focus: !!d.ui.focus, light: !!d.ui.light, noIntro: !!d.ui.noIntro}; keepUI(); theme(); } selId = openId = focusId = null; say('Данные восстановлены'); editing = false; return build(); }
+  if (keep()) { if (d.ui) { UI = {sound: d.ui.sound !== false, focus: !!d.ui.focus, manual: !!d.ui.manual, light: d.ui.manual ? !!d.ui.light : SYS.matches, noIntro: !!d.ui.noIntro}; keepUI(); theme(); } selId = openId = focusId = null; say('Данные восстановлены'); editing = false; return build(); }
   /* запись не удалась: возвращаем прежние данные и в приложении, и в памяти телефона */
   S = before; locked = wasLocked;
   let back = false;
@@ -1375,7 +1396,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.20';
+const APP_V = '2.21';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1765,7 +1786,7 @@ const restScene = (() => {
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => [L(a[0], b[0], k), L(a[1], b[1], k), L(a[2], b[2], k)];
   const io = t => t * t * t * (t * (t * 6 - 15) + 10), seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), ez = (t, a, b) => io(seg(t, a, b)), bump = q => Math.sin(Math.PI * Math.max(0, Math.min(1, q)));
   const ZD = -150, ZC = -16, ZS = ZC + 17, ZT = 34, ZW = 176;      /* вдоль комнаты: дверь, стул, место стоя, столик, дальняя стена */
-  let R = null, E = null, raf = 0, t0 = 0, withEnter = false, W = 0, HH = 0, el = null, on = false, P = null, poly = null;
+  let R = null, E = null, raf = 0, t0 = 0, withEnter = false, W = 0, HH = 0, el = null, on = false, P = null, poly = null, SR = null;
   function setup() {
     const scr = box.parentNode, card = $('#gym').getBoundingClientRect(), sr = scr.getBoundingClientRect();
     W = scr.clientWidth; HH = scr.clientHeight; svg.setAttribute('width', W); svg.setAttribute('height', HH); svg.setAttribute('viewBox', `0 0 ${W} ${HH}`);
@@ -1773,13 +1794,15 @@ const restScene = (() => {
     E = {cx: W / 2 - 10, fy, u: Math.max(.5, Math.min(1.02, (free - 4) / 206, W / 352)), cs: Math.cos(64 * D), sn: Math.sin(64 * D), pitch: .17}; R = figureRig(E); P = R.P;
     poly = (pts, z = true) => 'M' + pts.map(p => { const q = P(p); return F(q[0]) + ' ' + F(q[1]); }).join('L') + (z ? 'Z' : '');
     const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)', dark = UI.light ? 'var(--li)' : '#120d22', shade = UI.light ? 'rgba(80,50,160,.16)' : 'rgba(0,0,0,.5)';
-    const dq = [[-30, 0, ZD], [-30, 192, ZD], [30, 192, ZD], [30, 0, ZD]], scq = [[-46, 60, ZW], [-46, 128, ZW], [46, 128, ZW], [46, 60, ZW]];
+    const dq = [[-30, 0, ZD], [-30, 192, ZD], [30, 192, ZD], [30, 0, ZD]], cardB = card.bottom - sr.top + scr.scrollTop;
+    /* экран проектора — большое полотно на дальней стене, над головой сидящего: от края карточки до макушки */
+    const sy1 = fy - 150 * E.u, sy0 = Math.max(cardB + 10, Math.min(cardB + 24, sy1 - 96)); SR = {x0: W * .25, x1: W * .93, y0: sy0, y1: Math.max(sy0 + 40, sy1)};
     svg.innerHTML = `<defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${F(fy - 180 * E.u)}" y2="${fy}"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient>
       <radialGradient id="rg"><stop offset="0" stop-color="var(--li2)" stop-opacity=".26"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient>
       <linearGradient id="rl" x1="0" x2="1"><stop offset="0" stop-color="${top}" stop-opacity=".55"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient>
       <linearGradient id="rdl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity=".95"/><stop offset="1" stop-color="var(--li)" stop-opacity=".55"/></linearGradient>
       <radialGradient id="rsp"><stop offset="0" stop-color="${top}" stop-opacity=".5"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></radialGradient>
-      <linearGradient id="rcn" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity=".3"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><clipPath id="rdc"><path d="${poly(dq)}"/></clipPath><clipPath id="rsc"><path d="${poly(scq)}"/></clipPath></defs>`;
+      <linearGradient id="rcn" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity=".3"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><clipPath id="rdc"><path d="${poly(dq)}"/></clipPath><clipPath id="rsc"><rect x="${F(SR.x0)}" y="${F(SR.y0)}" width="${F(SR.x1 - SR.x0)}" height="${F(SR.y1 - SR.y0)}" rx="6"/></clipPath></defs>`;
     const st = {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, solid = {...st, fill: 'var(--bg)'};
     el = {glow: mk('ellipse', {fill: 'url(#rg)'}), cone: mk('path', {fill: 'url(#rcn)', opacity: 0}), lamp: mk('path', {...solid, opacity: 0}), bulb: mk('circle', {fill: top, opacity: 0}), dglow: mk('circle', {fill: 'url(#rsp)', opacity: 0}), dlamp: mk('path', {...solid, opacity: 0}), wedge: mk('path', {fill: 'url(#rl)', opacity: 0}), doorL: mk('path', {d: poly(dq), fill: 'url(#rdl)', opacity: 0}), beam: mk('path', {fill: top, opacity: 0}),
       scr: mk('g', {'clip-path': 'url(#rsc)', opacity: 0}), spot: mk('ellipse', {fill: 'url(#rsp)', opacity: 0}), board: mk('g', {opacity: 0}), leaf: mk('path', {...solid, opacity: 0}),
@@ -1791,13 +1814,21 @@ const restScene = (() => {
     el.note.textContent = 'Курить вредно. Трюк выполнен профессионалом.';
     el.pa = Array.from({length: 30}, () => mk('path', {}, el.figA)); el.pb = Array.from({length: 30}, () => mk('path', {}, el.fig));
     el.sh = [0, 1, 2].map(() => mk('path', {}, el.shadows)); el.puffs = Array.from({length: 6}, () => mk('circle', {opacity: 0}, el.smoke));
-    el.scb = mk('path', {d: poly(scq), fill: top, opacity: .16}, el.scr); el.bars = [0, 1, 2, 3].map(i => mk('path', {fill: i % 2 ? 'var(--li)' : top}, el.scr)); el.scf = mk('path', {d: poly(scq, true), ...st, opacity: .6}, el.scr);
+    const sw = SR.x1 - SR.x0, shh = SR.y1 - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, U = '"Unbounded","Arial Black",sans-serif';
+    el.scb = mk('rect', {x: F(SR.x0), y: F(SR.y0), width: F(sw), height: F(shh), fill: top, opacity: .13}, el.scr); el.sdots = mk('path', {fill: top, opacity: .5}, el.scr);
+    el.sgr = mk('path', {...st, stroke: top, 'stroke-width': 2, opacity: .7}, el.scr); el.sH = mk('g', {fill: top}, el.scr); el.sHr = [0, 1, 2, 3, 4].map(() => mk('rect', {}, el.sH));
+    el.slead = mk('g', {fill: 'none', stroke: top, 'stroke-width': 2}, el.scr); mk('circle', {cx: F(scx), cy: F(scy), r: F(sm * .34)}, el.slead); mk('circle', {cx: F(scx), cy: F(scy), r: F(sm * .27)}, el.slead); mk('path', {d: `M${F(SR.x0)} ${F(scy)}H${F(SR.x1)}M${F(scx)} ${F(SR.y0)}V${F(SR.y1)}`, opacity: .5}, el.slead); el.ssw = mk('path', {}, el.slead);
+    el.snum = mk('text', {x: F(scx), y: F(scy + sm * .13), 'text-anchor': 'middle', fill: top, 'font-family': U, 'font-weight': 700, 'font-size': F(sm * .36)}, el.scr);
+    el.send = mk('text', {x: F(scx), y: F(scy + sm * .06), 'text-anchor': 'middle', fill: top, 'font-family': U, 'font-weight': 700, 'font-size': F(Math.min(sm * .2, sw * .1)), 'letter-spacing': '.08em'}, el.scr); el.send.textContent = 'КОНЕЦ';
+    el.scf = mk('rect', {x: F(SR.x0 + 1), y: F(SR.y0 + 1), width: F(sw - 2), height: F(shh - 2), rx: 6, ...st, opacity: .45}, el.scr);
+    el.zz = [0, 1, 2].map(() => mk('text', {fill: 'var(--li)', 'font-family': U, 'font-weight': 700, opacity: 0})); el.zz.forEach(z => { z.textContent = 'z'; });
+    el.ball = mk('circle', {fill: top, opacity: 0}); el.spark = mk('circle', {fill: '#ffd9a8', opacity: 0}); el.fold = mk('path', {fill: top, stroke: 'var(--li2)', 'stroke-width': 1});
     el.bd = [15, 10, 5, 2].map((r, i) => mk('ellipse', {fill: i === 3 ? top : 'var(--bg)', stroke: 'var(--li2)', 'stroke-width': 1.3}, el.board)); el.stuck = mk('path', {...st, stroke: top, 'stroke-width': 1.8}, el.board);
     const g = P([0, 0, 14]); for (const [k, v] of [['cx', g[0]], ['cy', g[1]], ['rx', W * .56], ['ry', 34 * E.u + 8]]) el.glow.setAttribute(k, F(v));
     el.wedge.setAttribute('d', poly([[-30, 0, ZD], [30, 0, ZD], [96, 0, ZD + 210], [-40, 0, ZD + 210]]));
     /* подвесная лампа над столиком: шнур, абажур и конус света до пола; светильник над дверью */
     const LZ = ZC + 34, lp = (x, y, z = LZ) => P([x, y, z]), s1 = lp(-9, 198), s2 = lp(9, 198), s3 = lp(4, 208), s4 = lp(-4, 208), cord = lp(0, 208), f1 = lp(0, 0, LZ - 92), f2 = lp(0, 0, LZ + 92);
-    el.lamp.setAttribute('d', `M${F(cord[0])} ${F(cord[1])}V-20M${F(s1[0])} ${F(s1[1])}L${F(s4[0])} ${F(s4[1])}L${F(s3[0])} ${F(s3[1])}L${F(s2[0])} ${F(s2[1])}Z`);
+    el.lamp.setAttribute('d', `M${F(cord[0])} ${F(cord[1])}V${F(cardB)}M${F(s1[0])} ${F(s1[1])}L${F(s4[0])} ${F(s4[1])}L${F(s3[0])} ${F(s3[1])}L${F(s2[0])} ${F(s2[1])}Z`);
     el.cone.setAttribute('d', `M${F(s1[0])} ${F(s1[1])}L${F(f1[0])} ${F(f1[1])}L${F(f2[0])} ${F(f2[1])}L${F(s2[0])} ${F(s2[1])}Z`);
     const bl = lp(0, 196); for (const [k, v] of [['cx', bl[0]], ['cy', bl[1]], ['r', 3.2 * E.u]]) el.bulb.setAttribute(k, F(v));
     const d1 = P([0, 206, ZD]), d2 = P([0, 200, ZD + 7]); el.dlamp.setAttribute('d', `M${F(d1[0])} ${F(d1[1])}L${F(d2[0])} ${F(d2[1])}M${F(d2[0] - 4)} ${F(d2[1])}h8l-2 5h-4z`); for (const [k, v] of [['cx', d2[0]], ['cy', d2[1] + 14], ['r', 44 * E.u]]) el.dglow.setAttribute(k, F(v));
@@ -1806,7 +1837,8 @@ const restScene = (() => {
     const ring = (y, r, zc) => Array.from({length: 22}, (_, i) => [r * Math.cos(i / 22 * 6.283), y, zc + r * Math.sin(i / 22 * 6.283)]), TZ = ZT + 16;
     el.table.setAttribute('d', poly(ring(0, 11, TZ)) + poly([[0, 0, TZ], [0, 57, TZ]], false) + poly(ring(57, 19, TZ)) + poly(ring(60, 19, TZ)));
     el.proj.setAttribute('d', poly([[-13, 60, TZ + 2], [-13, 68, TZ + 2], [-13, 68, TZ + 15], [-13, 60, TZ + 15]]) + poly([[-13, 68, TZ + 2], [-3, 68, TZ + 2], [-3, 68, TZ + 15], [-13, 68, TZ + 15]]) + poly([[-13, 60, TZ + 15], [-13, 68, TZ + 15], [-3, 68, TZ + 15], [-3, 60, TZ + 15]]));
-    el.beam.setAttribute('d', poly([[-8, 64, TZ + 15], scq[0], scq[1], scq[2], scq[3]]));
+    { const l = P([-8, 66, TZ + 12]); el.beam.setAttribute('d', `M${F(l[0])} ${F(l[1])}L${F(SR.x0)} ${F(SR.y1)}L${F(SR.x0)} ${F(SR.y0)}L${F(SR.x1)} ${F(SR.y0)}L${F(SR.x1)} ${F(SR.y1)}Z`); }
+    el.fold.setAttribute('d', poly([TB(-12, -4), TB(2, -4), TB(2, 5), TB(-12, 5)]));
     const bc = P([-70, 128, ZW]); el.bd.forEach((c, i) => { const r = [15, 10, 5, 2][i] * E.u; for (const [k, v] of [['cx', bc[0]], ['cy', bc[1]], ['rx', Math.max(1.4, r * (E.cs + .2))], ['ry', r]]) c.setAttribute(k, F(v)); });
     for (const [k, v] of [['cx', bc[0]], ['cy', bc[1]], ['rx', 46 * E.u], ['ry', 46 * E.u]]) el.spot.setAttribute(k, F(v));
   }
@@ -1829,28 +1861,42 @@ const restScene = (() => {
   const swing = (J, i, ph, amp = 17) => { const sd = i ? 1 : -1, p = ph + (sd > 0 ? Math.PI : 0), s = Math.sin(p); return R.add(J.sh[i], [sd * 3, -49 + 5 * Math.abs(s), amp * s + 3]); };
   const blend = (a, b, k) => mkJ(mix(a.hipC, b.hipC, k), L(a.lean, b.lean, k), a.legs.map((g, i) => ({sd: g.sd, kn: mix(g.kn, b.legs[i].kn, k), ank: mix(g.ank, b.legs[i].ank, k), tip: L(g.tip || 0, b.legs[i].tip || 0, k)})), L(a.shrug || 0, b.shrug || 0, k));
   const side = (J, i) => R.add(J.sh[i], [(i ? 1 : -1) * 2.5, -55.5, 3]), lap = i => [(i ? 1 : -1) * 10, 56, ZC + 28];
-  const TZ = ZT + 16, CUP = [10, 60, TZ - 6], MOUTH = [3, 114, ZC + 7];
+  const TZ = ZT + 16, CUP = [11, 60, TZ + 6], MOUTH = [3, 114, ZC + 7];
   const br = t => .7 * Math.sin(t * 1.7);      /* дыхание */
-  /* занятия: поза, кисти, наклон головы, предметы */
-  function film(tt, T) { const k = ez(tt, 0, 1.2) * (1 - ez(tt, T - 1, T)), laugh = bump(seg(tt, 5.4, 6.6)), J = sit(-17 - 2 * laugh, br(tt) + 1.6 * laugh * Math.sin(tt * 31), .5 + .5 * Math.sin(tt * 2.3) > .97 ? 2 : 0), sh = 1.1 * Math.sin(tt * 1.1);
-    return {J, hands: [[-13, 121 + sh, ZC - 25], [13, 121 + sh, ZC - 25]], nod: -.12 - .25 * laugh, scr: k, fl: .72 + .2 * Math.sin(tt * 7.3) * Math.sin(tt * 2.9) + .08 * Math.sin(tt * 17), cup: CUP, steam: 1, tt}; }
-  function darts(tt, T) { const up = ez(tt, .3, 1.2) * (1 - ez(tt, 9.4, 10.5)), bk = ez(tt, 0, .8) * (1 - ez(tt, T - 1, T)), o = {cup: CUP, steam: 1, stuck: 0, board: bk, bt: tt}; let thr = 0, cock = 0, n0 = -1;
-    [2, 4, 6].forEach((ts, n) => { const c = tt - ts; if (c > .5) o.stuck = n + 1; if (c < -.75 || c > 1) return; n0 = n; cock = ez(c, -.75, -.05) * (1 - ez(c, .16, 1)); thr = ez(c, -.02, .16) * (1 - ez(c, .3, 1)); o.c = c; });
-    const win = bump(seg(tt, 7.2, 8.3)), J = blend(sit(-9, br(tt)), stand(ZS + 3 * thr, .06 + .1 * cock - .05 * thr, -4 * cock + 9 * thr, -1.5 * cock + 2 * thr), up); o.J = J;
-    let rh = mix(lap(1), side(J, 1), up), lh = mix(lap(0), side(J, 0), up);
+  const TB = (x, z) => [x, 61, TZ + z];        /* точка на столешнице */
+  /* занятия: поза, кисти, наклон головы и предметы. Каждое начинается с того, что он берёт нужную вещь со столика, и кончается тем, что кладёт её обратно */
+  function film(tt, T) { const press = bump(seg(tt, .15, 1)), k = ez(tt, .75, 1.6) * (1 - ez(tt, T - 1, T - .2)), laugh = bump(seg(tt, 6.6, 7.8)), back = ez(tt, .9, 1.8) * (1 - ez(tt, T - 1, T));
+    const J = sit(-9 - 9 * back - 2 * laugh + 5 * press, br(tt) + 1.6 * laugh * Math.sin(tt * 31)), sh = 1.1 * Math.sin(tt * 1.1), hd = i => [(i ? 1 : -1) * 13, 121 + sh, ZC - 25];
+    return {J, hands: [mix(lap(0), hd(0), back), mix(mix(lap(1), TB(-8, 6), press), hd(1), back)], nod: -.3 * back - .2 * laugh + .2 * press, scr: k, fl: .8 + .13 * Math.sin(tt * 7.3) * Math.sin(tt * 2.9) + .07 * Math.sin(tt * 17), ft: tt - 1.2, cup: CUP, steam: 1}; }
+  function darts(tt, T) { const take = bump(seg(tt, .15, 1.05)), up = ez(tt, 1, 1.9) * (1 - ez(tt, T - 2.2, T - 1.1)), bk = ez(tt, .4, 1.2) * (1 - ez(tt, T - 1, T)), o = {cup: CUP, steam: 1, stuck: 0, board: bk, bt: tt - .4}; let thr = 0, cock = 0, n0 = -1;
+    [2.9, 4.9, 6.9].forEach((ts, n) => { const c = tt - ts; if (c > .5) o.stuck = n + 1; if (c < -.75 || c > 1) return; n0 = n; cock = ez(c, -.75, -.05) * (1 - ez(c, .16, 1)); thr = ez(c, -.02, .16) * (1 - ez(c, .3, 1)); o.c = c; });
+    const win = bump(seg(tt, 8.2, 9.3)), J = blend(sit(-9 + 6 * take, br(tt)), stand(ZS + 3 * thr, .06 + .1 * cock - .05 * thr, -4 * cock + 9 * thr, -1.5 * cock + 2 * thr), up); o.J = J;
+    let rh = mix(mix(lap(1), TB(4, -6), take), side(J, 1), up), lh = mix(lap(0), side(J, 0), up);
     if (n0 >= 0) { rh = mix(mix(rh, [17, 132, ZS - 9], cock), [13, 126, ZS + 38], thr); lh = mix(lh, R.add(side(J, 0), [0, 6, -12]), Math.max(cock, thr));
       if (o.c >= .1 && o.c <= .5) { const q = seg(o.c, .1, .5), a = mix([13, 126, ZS + 38], BOARD(n0), q); a[1] += 10 * Math.sin(Math.PI * q); o.fly = a; } }
     if (win > 0) rh = mix(rh, [16, 150, ZS + 8], win);
-    o.hands = [lh, rh]; o.nod = -.06 * up - .2 * win; return o; }
-  function smoke(tt, T) { const c = tt % 3.5, n = Math.floor(tt / 3.5), act = n < 3, k = act ? ez(c, .3, .9) * (1 - ez(c, 1.7, 2.3)) : 0, out = ez(tt, 10.4, 11.2), J = sit(-14 + 2 * k, br(tt) + .8 * k);
-    const rest = [15, 62, ZC + 24], rh = mix(mix(rest, [4.5, 113, ZC + 9], k), [8, 62, TZ - 12], out), puff = act && c > 1.9 ? seg(c, 1.9, 3.5) : 0;
-    return {J, hands: [lap(0), rh], nod: -.1 - .22 * (act && c > 1.8 && c < 2.8 ? bump(seg(c, 1.8, 2.8)) : 0), cig: 1 - ez(tt, 11.2, 11.6), ember: .45 + .55 * (act ? bump(seg(c, .9, 1.7)) : 0), puff, pn: n, cup: CUP, steam: 1}; }
-  function coffee(tt) { const c = tt % 5.2, k = ez(c, 1.1, 1.75) * (1 - ez(c, 2.7, 3.3)), J = sit(-9 - 4 * k, br(tt)), rh = mix(R.add(CUP, [0, 4, 0]), MOUTH, k); return {J, hands: [lap(0), rh], nod: -.3 * k, cup: R.add(rh, [0, -4, 0]), steam: 1 - k}; }
-  function paper(tt) { const turn = bump(seg(tt % 6, 4.2, 5.1)), J = sit(-6, br(tt)), hl = [-15, 80, ZC + 31], hr = [15 - 19 * turn, 80 + 5 * turn, ZC + 31 + 4 * turn]; return {J, hands: [hl, hr], nod: .46 + .05 * Math.sin(tt * 1.3), paper: [hl, hr], cup: CUP, steam: 1}; }
-  const ACTS = [[film, 12.5], [darts, 12], [smoke, 12], [coffee, 10.4], [paper, 12]], LOOP = ACTS.reduce((a, x) => a + x[1], 0), SM0 = ACTS[0][1] + ACTS[1][1];
+    o.hands = [lh, rh]; o.nod = -.06 * up - .2 * win + .25 * take; return o; }
+  function smoke(tt, T) { const take = bump(seg(tt, .1, 1)), lit = bump(seg(tt, 1.2, 2.1)), s0 = 2.3, c = (tt - s0) % 3.4, n = Math.floor((tt - s0) / 3.4), act = tt >= s0 && n < 3, k = act ? ez(c, .3, .9) * (1 - ez(c, 1.7, 2.3)) : 0, out = ez(tt, T - 1.6, T - .8);
+    const J = sit(-9 - 5 * ez(tt, 2, 3) * (1 - out) + 2 * k + 5 * take, br(tt) + .8 * k), rest = [15, 62, ZC + 24], mouth = [4.5, 113, ZC + 9];
+    const rh = mix(mix(mix(mix(rest, TB(-2, -8), take), mouth, lit), mouth, k), TB(-3, -9), out), lh = mix(lap(0), [-2, 112, ZC + 15], lit), puff = act && c > 1.9 ? seg(c, 1.9, 3.4) : 0;
+    return {J, hands: [lh, rh], nod: -.1 - .22 * (act && c > 1.8 && c < 2.8 ? bump(seg(c, 1.8, 2.8)) : 0) + .25 * take, cig: ez(tt, .5, .7) * (1 - ez(tt, T - .9, T - .6)), ember: tt < 1.6 ? 0 : .45 + .55 * (act ? bump(seg(c, .9, 1.7)) : 0), spark: bump(seg(tt, 1.45, 1.85)), puff, pn: n, cup: CUP, steam: 1}; }
+  function coffee(tt) { const c1 = bump(seg(tt, .7, 1.7)), c2 = bump(seg(tt, 1.8, 2.8)), curl = Math.max(c1, c2), c = (tt - 3.2) % 5.2, k = tt < 3.2 ? 0 : ez(c, 1, 1.65) * (1 - ez(c, 2.6, 3.2)), J = sit(-9 - 4 * k - 2 * curl, br(tt) + 1.2 * curl);      /* шутка дня отдыха: два подъёма чашки на бицепс, потом глоток */
+    const rh = mix(mix(R.add(CUP, [0, 4, 0]), [17, 100, ZC + 12], curl), MOUTH, k); return {J, hands: [lap(0), rh], nod: -.3 * k + .25 * curl, rk: .6 * curl, cup: R.add(rh, [0, -4, 0]), steam: (1 - k) * (1 - curl)}; }
+  function paper(tt, T) { const k = ez(tt, .2, 1.2) * (1 - ez(tt, T - 1.3, T - .3)), turn = bump(seg(tt % 6, 4.4, 5.3)) * (k >= 1 ? 1 : 0), J = sit(-9 + 3 * k + 6 * bump(k), br(tt));
+    const hl = mix(TB(-9, -2), [-15, 80, ZC + 31], k), hr = mix(TB(5, -2), [15 - 19 * turn, 80 + 5 * turn, ZC + 31 + 4 * turn], k); return {J, hands: [mix(lap(0), hl, Math.min(1, ez(tt, 0, .5) * (1 - ez(tt, T - .4, T)) * 3)), mix(lap(1), hr, Math.min(1, ez(tt, 0, .5) * (1 - ez(tt, T - .4, T)) * 3))], nod: .2 + .28 * k + .05 * Math.sin(tt * 1.3), paper: [hl, hr, k], cup: CUP, steam: 1}; }
+  function ball(tt, T) { const take = ez(tt, .2, 1) , put = ez(tt, T - 1.1, T - .3), J = sit(-11, br(tt)), base = [14, 74, ZC + 24]; let rh = mix(mix(lap(1), TB(2, 10), bump(seg(tt, .2, 1.1))), base, ez(tt, .8, 1.4)), bp = null, look = 0;
+    if (tt > 1.5 && tt < T - 1.2) { const c = (tt - 1.5) % 1.7, q = seg(c, .25, 1.45), fl = bump(seg(c, .05, .45)); rh = R.add(base, [0, 9 * fl, 0]); bp = q > 0 && q < 1 ? R.add(base, [0, 12 + 62 * 4 * q * (1 - q), 2]) : R.add(rh, [0, 5, 0]); look = q > 0 && q < 1 ? 4 * q * (1 - q) : 0; }
+    else if (tt >= T - 1.2) { rh = mix(base, TB(2, 10), put); bp = put < 1 ? R.add(rh, [0, 5, 0]) : null; } else if (take > .6) bp = R.add(rh, [0, 5, 0]);
+    return {J, hands: [lap(0), mix(rh, lap(1), ez(tt, T - .35, T))], nod: -.38 * look, ball: bp, cup: CUP, steam: 1}; }
+  function stretch(tt, T) { const up = ez(tt, .3, 1.3) * (1 - ez(tt, T - 2.2, T - 1.1)), arms = ez(tt, 1.2, 2.5) * (1 - ez(tt, 4.6, 5.8)), yawn = bump(seg(tt, 2.2, 4.6)), roll = bump(seg(tt, 5.8, 6.7));
+    const J = blend(sit(-9, br(tt)), stand(ZS, .03, -9 * arms + 2 * Math.sin(tt * 2) * arms, 1.5 * Math.sin(tt * 1.6) * arms), up); J.sh.forEach(q => { q[1] += 3 * arms + 2.5 * roll * Math.sin(tt * 9); });
+    const hi = i => [(i ? 1 : -1) * (5 + 16 * (1 - ez(tt, 1.2, 2.5))), 196, ZS - 4 - 6 * yawn], lo = i => mix(lap(i), side(J, i), up);
+    return {J, hands: [mix(lo(0), hi(0), arms), mix(lo(1), hi(1), arms)], nod: -.42 * yawn + .3 * roll * Math.sin(tt * 4.5), cup: CUP, steam: 1}; }
+  function nap(tt, T) { const sl = ez(tt, .6, 3) * (1 - ez(tt, T - 1.9, T - 1.6)), jolt = bump(seg(tt, T - 1.9, T - 1.2)), J = sit(-13 * sl - 9 * (1 - sl) - 4 * jolt, br(tt * .6) * (1 + sl) + 3 * jolt), drop = .62 * sl + .1 * sl * Math.sin(tt * 1.1);
+    const cross = i => [(i ? -1 : 1) * 6, 86, ZC + 17]; return {J, hands: [mix(lap(0), cross(0), sl), mix(lap(1), cross(1), sl)], nod: drop - .3 * jolt + .25 * bump(seg(tt, T - 1.2, T - .2)) * Math.sin(tt * 7), zz: tt > 2.6 && tt < T - 1.9 ? tt - 2.6 : -1, dim: .45 * sl, cup: CUP, steam: 1}; }
+  const ACTS = [[film, 14], [darts, 13], [smoke, 14.5], [coffee, 13.6], [paper, 13], [ball, 11], [stretch, 9.5], [nap, 12]], LOOP = ACTS.reduce((a, x) => a + x[1], 0), SM0 = ACTS[0][1] + ACTS[1][1], SMT = ACTS[2][1];
   function seated(ts) { let c = ((ts % LOOP) + LOOP) % LOOP, i = 0; const lt = c; while (c >= ACTS[i][1]) { c -= ACTS[i][1]; i++; }
-    const cur = ACTS[i][0](c, ACTS[i][1]), k = ez(c, 0, 1); cur.lt = lt; if (k >= 1) return cur; const pv = ACTS[(i + ACTS.length - 1) % ACTS.length], was = pv[0](pv[1] - .01, pv[1]);
-    return {...cur, J: blend(was.J, cur.J, k), hands: cur.hands.map((h, n) => mix(was.hands[n], h, k)), nod: L(was.nod || 0, cur.nod || 0, k), paper: k > .5 ? cur.paper : was.paper}; }
+    const cur = ACTS[i][0](c, ACTS[i][1]); cur.lt = lt; return cur; }
   /* лампа зажигается с двумя миганиями, как старый светильник */
   const flick = (t, a) => { const c = t - a; return c < 0 ? 0 : c < .07 ? .7 : c < .15 ? .08 : c < .21 ? .9 : c < .3 ? .3 : Math.min(1, .8 + (c - .3)); };
   const LEAD = 1.5, ENTER = 7 + LEAD;
@@ -1882,7 +1928,7 @@ const restScene = (() => {
     /* дверь: её нет, пока она закрыта; контур и свет появляются вместе с открыванием */
     const a = 82 * door * D; el.leaf.setAttribute('d', poly([[30, 0, ZD], [30, 192, ZD], [30 - 60 * Math.cos(a), 192, ZD + 60 * Math.sin(a)], [30 - 60 * Math.cos(a), 0, ZD + 60 * Math.sin(a)]]));
     /* свет: на время кино лампа притушена; предметы видны настолько, насколько освещены */
-    const lv = lamp * (1 - .72 * (o.scr || 0)), amb = lamp <= 0 ? 0 : Math.min(1, .16 + .84 * lv);
+    const lv = lamp * (1 - .72 * (o.scr || 0)) * (1 - (o.dim || 0)), amb = lamp <= 0 ? 0 : Math.min(1, .16 + .84 * lv);
     el.cone.setAttribute('opacity', (.9 * lv).toFixed(2)); el.lamp.setAttribute('opacity', (.25 + .75 * lv).toFixed(2) * (lamp > 0 || !withEnter ? 1 : 0)); el.bulb.setAttribute('opacity', lv.toFixed(2)); el.glow.setAttribute('opacity', (.25 + .75 * lv).toFixed(2) * (lamp > 0 ? 1 : 0));
     for (const k of ['table', 'proj', 'cup', 'shadows']) el[k].setAttribute('opacity', amb.toFixed(2));
     el.dglow.setAttribute('opacity', (.5 * dl).toFixed(2)); el.dlamp.setAttribute('opacity', dl.toFixed(2)); for (const k of ['figA', 'chairA']) el[k].setAttribute('opacity', Math.min(1, door * 3).toFixed(2));
@@ -1893,10 +1939,21 @@ const restScene = (() => {
     /* предметы */
     const c = P(o.cup || CUP); el.cup.setAttribute('d', `M${F(c[0] - 3.4)} ${F(c[1] - 8)}h6.8v6.4a1.6 1.6 0 0 1-1.6 1.6h-3.6a1.6 1.6 0 0 1-1.6-1.6zM${F(c[0] + 3.4)} ${F(c[1] - 6.6)}a2.4 2.4 0 0 1 0 4.6`);
     const sy = c[1] - 10, w1 = Math.sin(t * 2.2) * 1.6; el.steam.setAttribute('d', `M${F(c[0] - 1.5)} ${F(sy)}q${F(-2 + w1)} -4 0 -8t0 -7M${F(c[0] + 2)} ${F(sy - 1)}q${F(2 - w1)} -4 0 -7`); el.steam.setAttribute('opacity', (.45 * (o.steam || 0) * amb).toFixed(2));
-    if (o.paper) { const [hl, hr] = o.paper; el.paper.setAttribute('d', poly([R.add(hl, [-4, 19, 4]), R.add(hr, [4, 19, 4]), R.add(hr, [4, -15, -4]), R.add(hl, [-4, -15, -4])])); el.paper.setAttribute('opacity', .92); } else el.paper.setAttribute('opacity', 0);
+    if (o.paper) { const [hl, hr, k] = o.paper, f = .3 + .7 * k; el.paper.setAttribute('d', poly([R.add(hl, [-4 * f, 19 * f, 4 * f]), R.add(hr, [4 * f, 19 * f, 4 * f]), R.add(hr, [4 * f, -15 * f, -4 * f]), R.add(hl, [-4 * f, -15 * f, -4 * f])])); el.paper.setAttribute('opacity', .92); } else el.paper.setAttribute('opacity', 0);
+    el.fold.setAttribute('opacity', o.paper ? 0 : (.9 * amb).toFixed(2));
+    /* мяч, искра зажигалки, сон */
+    if (o.ball) { const q = P(o.ball); for (const [a, v] of [['cx', q[0]], ['cy', q[1]], ['r', 4.2 * E.u]]) el.ball.setAttribute(a, F(v)); el.ball.setAttribute('opacity', 1); } else el.ball.setAttribute('opacity', 0);
+    if (o.spark > 0) { const q = P(R.add(o.hands[1], [-1, 8, 10])); for (const [a, v] of [['cx', q[0]], ['cy', q[1]], ['r', (1.5 + 3.5 * o.spark) * E.u]]) el.spark.setAttribute(a, F(v)); el.spark.setAttribute('opacity', (.9 * o.spark).toFixed(2)); } else el.spark.setAttribute('opacity', 0);
+    el.zz.forEach((z, i) => { const q = o.zz >= 0 ? ((o.zz - i * .9) % 2.7) / 2.7 : -1; if (!(q > 0 && q < 1) || o.zz < i * .9) return z.setAttribute('opacity', 0); const h = P([3 + 10 * q + 3 * Math.sin(q * 6 + i), 128 + 46 * q, ZC + 2 + 16 * q]); z.setAttribute('x', F(h[0])); z.setAttribute('y', F(h[1])); z.setAttribute('font-size', F((7 + 9 * q) * E.u)); z.setAttribute('opacity', (.85 * Math.sin(Math.PI * q)).toFixed(2)); });
     /* проектор: луч и картинка на стене появляются из темноты */
-    const sk = o.scr || 0, fl = o.fl || 0; el.scr.setAttribute('opacity', (sk * fl).toFixed(2)); el.beam.setAttribute('opacity', (.07 * sk * fl).toFixed(3));
-    if (sk > 0) el.bars.forEach((b, i) => { const x0 = -46 + ((o.tt * (9 + 5 * i) + i * 31) % 92), w = 10 + 9 * i, y0 = 66 + 14 * i; b.setAttribute('d', poly([[x0, y0, ZW], [x0, y0 + 9, ZW], [x0 + w, y0 + 9, ZW], [x0 + w, y0, ZW]]) + poly([[x0 - 92, y0, ZW], [x0 - 92, y0 + 9, ZW], [x0 - 92 + w, y0 + 9, ZW], [x0 - 92 + w, y0, ZW]])); b.setAttribute('opacity', .5 + .12 * i); });
+    const sk = o.scr || 0, fl = o.fl || 0; el.scr.setAttribute('opacity', (sk * fl).toFixed(2)); el.beam.setAttribute('opacity', (.05 * sk * fl).toFixed(3));
+    if (sk > 0) { const ft = o.ft, sw = SR.x1 - SR.x0, shh = SR.y1 - SR.y0, sm = Math.min(sw, shh), scx = SR.x0 + sw / 2, scy = SR.y0 + shh / 2, lead = ft < 3, end = ft > 10.6;
+      /* сеанс: обратный отсчёт, как на старой плёнке — короткий фильм про значок приложения — «КОНЕЦ» */
+      el.slead.setAttribute('opacity', lead ? 1 : 0); el.snum.setAttribute('opacity', lead ? 1 : 0); el.send.setAttribute('opacity', end ? 1 : 0); for (const e of [el.sgr, el.sH, el.sdots]) e.setAttribute('opacity', lead || end ? 0 : 1);
+      if (lead) { const a = (ft % 1) * 6.283 - 1.571; el.ssw.setAttribute('d', `M${F(scx)} ${F(scy)}L${F(scx + sm * .34 * Math.cos(a))} ${F(scy + sm * .34 * Math.sin(a))}`); el.snum.textContent = String(3 - Math.max(0, Math.min(2, Math.floor(ft)))); }
+      else if (!end) { const gy = SR.y0 + shh * .8, ph = (ft - 3) % 1.5, sq = ph < .45 ? 1 - .34 * Math.sin(Math.PI * ph / .45) : 1, jump = ph >= .45 ? Math.sin(Math.PI * (ph - .45) / 1.05) : 0, hx = SR.x0 + sw * (.16 + .68 * seg(ft, 3, 10.6)), k = sm / 150, hy = gy - 37 * k * sq - jump * shh * .34, sxq = 2 - sq;
+        el.sgr.setAttribute('d', `M${F(SR.x0)} ${F(gy)}H${F(SR.x1)}`); let dd = ''; for (let i = 0; i < 9; i++) { const dx = SR.x0 + ((i * 53 + 400 - ft * (6 + i % 3 * 5)) % sw + sw) % sw, dy = SR.y0 + shh * (.1 + .5 * ((i * 37) % 10) / 10); dd += `M${F(dx)} ${F(dy)}h2v2h-2z`; } el.sdots.setAttribute('d', dd);
+        [[-30 * sxq - 6.5, 13, 74 * sq], [30 * sxq - 6.5, 13, 74 * sq], [-30 * sxq - 15.5, 8, 50 * sq], [30 * sxq + 7.5, 8, 50 * sq], [-30 * sxq, 60 * sxq, 13 * Math.min(1, sq + .1)]].forEach((q, i) => { for (const [a, v] of [['x', hx + q[0] * k], ['y', hy - q[2] * k / 2], ['width', q[1] * k], ['height', q[2] * k], ['rx', Math.min(q[1], 8) * k / 2]]) el.sHr[i].setAttribute(a, F(v)); }); } }
     /* мишень */
     const bk = o.board || 0, bf = bk > 0 && bk < .5 && o.bt !== undefined ? flick(o.bt, .05) : bk; el.board.setAttribute('opacity', F(Math.min(1, bf))); el.spot.setAttribute('opacity', (.55 * Math.min(1, bf)).toFixed(2));
     if (o.fly) { const q = P(o.fly), q2 = P(R.add(o.fly, [0, 1, -9])); el.dart.setAttribute('d', `M${F(q2[0])} ${F(q2[1])}L${F(q[0])} ${F(q[1])}`); } else el.dart.setAttribute('d', '');
@@ -1905,7 +1962,7 @@ const restScene = (() => {
     if (o.cig > 0) { const h = P(R.add(o.hands[1], [0, 4, 2])), tip = P(R.add(o.hands[1], [-1, 6, 9])); el.cig.setAttribute('d', `M${F(h[0])} ${F(h[1])}L${F(tip[0])} ${F(tip[1])}`); el.cig.setAttribute('opacity', F(o.cig)); for (const [k, v] of [['cx', tip[0]], ['cy', tip[1]]]) el.ember.setAttribute(k, F(v)); el.ember.setAttribute('opacity', (o.cig * o.ember).toFixed(2)); el.ember.setAttribute('r', F(1.3 + 1.2 * o.ember)); }
     else { el.cig.setAttribute('opacity', 0); el.ember.setAttribute('opacity', 0); }
     el.puffs.forEach((p, i) => { const q = o.puff ? o.puff - i * .09 : 0; if (q <= 0 || q >= 1) return p.setAttribute('opacity', 0); const m = P([2 + 6 * q * Math.sin(i * 2.1 + (o.pn || 0)), 114 + 34 * q + 3 * i, ZC + 12 + 26 * q + 4 * Math.sin(i + q * 5)]); for (const [k, v] of [['cx', m[0]], ['cy', m[1]], ['r', (2 + 9 * q + i * .6) * E.u]]) p.setAttribute(k, F(v)); p.setAttribute('opacity', (.2 * (1 - q) * Math.min(1, q * 6)).toFixed(2)); });
-    const lt = o.lt === undefined ? -1 : o.lt, nk = lt < 0 ? 0 : ez(lt, SM0 + 8.5, SM0 + 9.6) * (1 - ez(lt, SM0 + 17, SM0 + 18.2)); el.note.setAttribute('opacity', (.9 * nk).toFixed(2));
+    const lt = o.lt === undefined ? -1 : o.lt, nk = lt < 0 ? 0 : ez(lt, SM0 + SMT - 4, SM0 + SMT - 3) * (1 - ez(lt, SM0 + SMT + 4, SM0 + SMT + 5)); el.note.setAttribute('opacity', (.9 * nk).toFixed(2));
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; raf = requestAnimationFrame(frame);
   }
   return {sync(show, enter) {
