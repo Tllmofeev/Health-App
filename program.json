@@ -1,10 +1,10 @@
 {
- "v": 5,
+ "v": 6,
  "program": {
   "workouts": [
    {
     "id": "test",
-    "name": "Тестовая",
+    "name": "I",
     "groups": [
      {
       "h": "Разминка",
