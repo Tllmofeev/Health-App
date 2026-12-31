@@ -187,6 +187,9 @@ li:last-child{border:0}
 .cal.sel{box-shadow:0 0 0 2px var(--li2)}
 .cal:disabled{opacity:.3}
 #rep textarea{font-size:14px}
+.txt em{font-style:normal;font-weight:500;font-size:11px;color:var(--li);border:1px solid var(--line);border-radius:9px;padding:1px 7px;margin-left:8px;white-space:nowrap;vertical-align:2px;text-decoration:none;display:inline-block}
+dialog .optl{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;color:var(--ink);font-size:14px}
+dialog .optl input{width:22px;height:22px;flex:none;padding:0;accent-color:var(--li2)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pm{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}
 .pm button{height:44px;border:1px solid var(--edge);border-radius:10px;font-size:18px}
@@ -257,6 +260,7 @@ dialog input,dialog textarea{width:100%;font:16px/1.35 inherit;font-family:inher
   <label for="e-t">Название</label><input id="e-t" maxlength="80">
   <label for="e-d">Описание: повторы, вес</label><textarea id="e-d" rows="3" maxlength="240"></textarea>
   <label for="e-s" id="e-sl">Подходы: число или веса через запятую</label><input id="e-s" maxlength="80" placeholder="4 или 30 кг, 35 кг">
+  <label class="optl"><input type="checkbox" id="e-opt"> По желанию: не входит в счёт и не мешает завершению</label>
   <div class="two" id="e-two"><div><label for="e-r">Повторов в подходе</label><div class="pm"><button type="button" data-pm="e-r:-1" aria-label="Меньше повторов">−</button><input id="e-r" inputmode="numeric" maxlength="3"><button type="button" data-pm="e-r:1" aria-label="Больше повторов">+</button></div></div><div><label for="e-kg">Вес, кг (шаг 0,5)</label><div class="pm"><button type="button" data-pm="e-kg:-0.5" aria-label="Вес минус 0,5">−</button><input id="e-kg" inputmode="decimal" maxlength="6"><button type="button" data-pm="e-kg:0.5" aria-label="Вес плюс 0,5">+</button></div></div></div>
   <div class="acts"><button id="e-del">Удалить</button><button id="e-no">Отмена</button><button id="e-ok">Сохранить</button></div>
 </dialog>
@@ -288,7 +292,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 /* ---------- Программа по умолчанию. Новые версии приходят из program.json ---------- */
 const DEF = {
   workouts: [{id:'test', name:'Тестовая', groups:[
-    {h:'Разминка', items:[{id:'warm', t:'Беговая дорожка', d:'15 минут, наклон 10, скорость 5,6'}, {id:'row', t:'Гребля', d:'По желанию, 2–3 минуты на небольших оборотах'}]},
+    {h:'Разминка', items:[{id:'warm', t:'Беговая дорожка', d:'15 минут, наклон 10, скорость 5,6'}, {id:'row', t:'Гребля', d:'2–3 минуты на небольших оборотах', opt:true}]},
     {h:'Силовые', note:'Отдых между подходами максимум 2 минуты, между упражнениями 2,5. Уложиться в час, с кардио в полтора.', items:[
       {id:'pull',  t:'Подтягивания широким хватом', d:'4×15, без веса. Сколько получится чисто, без гравитрона. Внизу опускаться ниже. Вверху плечи вниз, лопатки вместе, тянуться грудью. Работать спиной, а не руками.', sets:N(4), r:15},
       {id:'lever', t:'Вертикальная тяга в хаммере', d:'4×15, 40 кг (по 20 на сторону)', sets:N(4), r:15, kg:40},
@@ -395,7 +399,9 @@ const extra = (it, m) => Math.max(0, Math.min(12, (m.x||{})[it.id]|0));
 const labels = (it, m) => { const b = it.sets || [], x = b.length ? extra(it, m) : 0; return x ? [...b, ...Array.from({length:x}, (_,i) => String(b.length+i+1))] : b; };
 const setIds = (it, m) => labels(it, m).map((_,i) => it.id+'-'+(i+1));
 const isOn = (it, m) => { const ids = setIds(it, m); return ids.length ? ids.every(k => m[k]) : !!m[it.id]; };
-const frac = (items, m) => items.length ? items.filter(it => isOn(it, m)).length / items.length : null;
+/* пункты с opt («по желанию») не входят в счёт: сделанные идут плюсом, несделанные ничего не отнимают */
+const must = items => items.filter(it => !it.opt);
+const frac = (items, m) => { const q = must(items); return q.length ? q.filter(it => isOn(it, m)).length / q.length : null; };
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
 const kg = w => String(Math.round(w*100)/100).replace('.', ',');
 const goal = (it, lab) => ({r: Math.round(num(it.r)), w: /кг/.test(lab||'') ? num(lab) : num(it.kg)});
@@ -442,7 +448,7 @@ function item(part, it, m, force) {
   const open = has && (force || !on || openId === it.id || selId === it.id);
   const tag = has ? `button class="txt" data-o="${id}" aria-expanded="${open}"` : `label class="txt" for="c-${id}"`;
   let h = `<li id="li-${id}" class="${on ? 'done' : ''}"><div class="row"><input type="checkbox" id="c-${id}" data-i="${id}" aria-label="${esc(it.t)}"${on ? ' checked' : ''}>` +
-    `<${tag}><b>${esc(it.t)}</b><span>${esc(has && on && !open ? factLine(it, m) : it.d)}</span></${has ? 'button' : 'label'}></div>`;
+    `<${tag}><b>${esc(it.t)}${it.opt ? '<em>по желанию</em>' : ''}</b><span>${esc(has && on && !open ? factLine(it, m) : it.d)}</span></${has ? 'button' : 'label'}></div>`;
   if (open) {
     const lt = lastTime(it);
     if (lt) h += `<p class="last">Прошлый раз, ${esc(lt)}</p>`;
@@ -513,11 +519,11 @@ function build() {
   const t = parse(cur).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'});
   $('#date').textContent = t[0].toUpperCase() + t.slice(1) + (isToday ? ', сегодня' : '');
   $('#now').hidden = isToday;
-  let done = 0;
+  let done = 0, plus = 0;
   const cnt = {gym:[0,0], food:[0,0], day:[0,0]};
   for (const {part, it} of shown) {
     const on = isOn(it, m), box = document.getElementById('c-'+it.id);
-    cnt[part][1]++; if (on) { cnt[part][0]++; done++; }
+    if (it.opt) { if (on) plus++; } else { cnt[part][1]++; if (on) { cnt[part][0]++; done++; } }
     if (box) box.indeterminate = !on && setIds(it, m).some(k => m[k]);
   }
   for (const p in cnt) {
@@ -526,8 +532,8 @@ function build() {
     $('#r-'+p).setAttribute('stroke-dasharray', (b ? a/b*94.25 : 0).toFixed(1) + ' 94.25');
     $('#r-'+p).style.opacity = a ? 1 : 0;
   }
-  const all = shown.length;
-  $('#count').textContent = all && done === all ? `Всё сделано: ${done} из ${all}` : `Сделано ${done} из ${all}`;
+  const all = shown.filter(x => !x.it.opt).length;
+  $('#count').textContent = (all && done === all ? `Всё сделано: ${done} из ${all}` : `Сделано ${done} из ${all}`) + (plus ? ` и ещё ${plus} по желанию` : '');
   settle();
   /* анимация включается после подкрутки, иначе её начальный масштаб сбивает расчёт положения */
   if (popKey) { const i = popKey.lastIndexOf('-'), el = document.querySelector('#' + CSS.escape('li-' + popKey.slice(0, i)) + ` .chip[data-k="${popKey.slice(i + 1) - 1}"]`); if (el) el.classList.add('pop'); }
@@ -576,14 +582,14 @@ function report() {
     const rows = [];
     for (const it of g.items) {
       const l = labels(it, m).length ? factLine(it, m) : (m[it.id] ? 'сделано' : '');
-      if (l) rows.push('– ' + it.t + ': ' + l); else miss.push((g.h ? g.h + ': ' : '') + it.t);
+      if (l) rows.push('– ' + it.t + ': ' + l); else if (!it.opt) miss.push((g.h ? g.h + ': ' : '') + it.t);
     }
     if (rows.length) out.push(...(g.h ? [g.h + ':'] : []), ...rows);
   }
   if (miss.length) out.push('', 'Не сделано: ' + miss.join(', ') + '.');
   for (const [name, list] of [['Питание', P.food], ['За день', P.day]]) {
-    const no = list.filter(it => !isOn(it, m)).map(it => it.t);
-    out.push((name === 'Питание' ? '\n' : '') + name + ': ' + (list.length - no.length) + ' из ' + list.length + (no.length ? ' (нет: ' + no.join(', ') + ')' : '') + '.');
+    const no = must(list).filter(it => !isOn(it, m)).map(it => it.t);
+    out.push((name === 'Питание' ? '\n' : '') + name + ': ' + (must(list).length - no.length) + ' из ' + must(list).length + (no.length ? ' (нет: ' + no.join(', ') + ')' : '') + '.');
   }
   return out.join('\n');
 }
@@ -594,7 +600,7 @@ function finish() {
   $('#f-time').textContent = dur(m) || 'не засекалось'; $('#f-sets').textContent = sets; $('#f-reps').textContent = reps; $('#f-streak').textContent = streak();
   $('#fin').showModal();
 }
-const gymDone = () => { const g = shown.filter(x => x.part === 'gym'), m = marks(); return g.length > 0 && g.every(x => isOn(x.it, m)); };
+const gymDone = () => { const g = shown.filter(x => x.part === 'gym' && !x.it.opt), m = marks(); return g.length > 0 && g.every(x => isOn(x.it, m)); };
 
 /* ---------- Вопрос с подтверждением ---------- */
 let answer = null;
@@ -733,7 +739,7 @@ async function picture() {
   const miss = [];
   if (!m.rest) for (const g of w.groups) {
     const rows = g.items.map(it => [it, labels(it, m).length ? factLine(it, m) : (m[it.id] ? 'сделано' : '')]);
-    rows.filter(r => !r[1]).forEach(r => miss.push(r[0].t));
+    rows.filter(r => !r[1] && !r[0].opt).forEach(r => miss.push(r[0].t));
     const done = rows.filter(r => r[1]); if (!done.length) continue;
     box(() => { if (g.h) { text(g.h.toUpperCase(), '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN); y += 6; }
       done.forEach((r, i) => { if (i) { y += 14; ops.push({line:[P + IN, y, W - P - IN]}); y += 18; } text(r[0].t, '600 30px ' + G, C.ink, 40, P + IN, W - 2*P - 2*IN); text(r[1], '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); }); });
@@ -741,9 +747,9 @@ async function picture() {
   box(() => {
     if (miss.length) { text('НЕ СДЕЛАНО', '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN); text(miss.join(', '), '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); y += 18; }
     for (const [name, list] of [['ПИТАНИЕ', Pr.food], ['ЗА ДЕНЬ', Pr.day]]) {
-      const no = list.filter(it => !isOn(it, m)).map(it => it.t);
+      const no = must(list).filter(it => !isOn(it, m)).map(it => it.t);
       text(name, '500 20px ' + U, C.li, 40, P + IN, W - 2*P - 2*IN);
-      text((list.length - no.length) + ' из ' + list.length + (no.length ? '. Нет: ' + no.join(', ') : ''), '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); y += 12;
+      text((must(list).length - no.length) + ' из ' + must(list).length + (no.length ? '. Нет: ' + no.join(', ') : ''), '400 27px ' + G, C.soft, 38, P + IN, W - 2*P - 2*IN); y += 12;
     }
     y -= 12;
   });
@@ -821,6 +827,7 @@ $('#main').addEventListener('click', e => {
   const s = it.sets || [];
   $('#e-s').value = s.every((v,i) => v === String(i+1)) ? (s.length || '') : s.join(', ');
   $('#e-s').hidden = $('#e-sl').hidden = $('#e-two').hidden = part !== 'gym';
+  $('#e-opt').checked = !!it.opt;
   $('#e-r').value = it.r || ''; $('#e-kg').value = it.kg ? kg(it.kg) : '';
   $('#e-del').hidden = !target.id;
   $('#dlg').showModal();
@@ -855,6 +862,7 @@ $('#e-ok').addEventListener('click', () => {
     const rr = Math.min(999, Math.round(num($('#e-r').value))), ww = Math.min(999, num($('#e-kg').value));
     if (sets.length && rr) it.r = rr; else delete it.r;
     if (sets.length && ww) it.kg = ww; else delete it.kg;
+    if ($('#e-opt').checked) it.opt = true; else delete it.opt;
   });
 });
 $('#e-del').addEventListener('click', () => change(lists => {
