@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.14.1';
+const APP_V = '2.14.2';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1638,6 +1638,7 @@ function intro(force) {
     const nx = -dy / d, ny = dx / d; return `M${F(a[0] + nx * r1)} ${F(a[1] + ny * r1)}A${F(r1)} ${F(r1)} 0 0 1 ${F(a[0] - nx * r1)} ${F(a[1] - ny * r1)}L${F(b[0] - nx * r2)} ${F(b[1] - ny * r2)}A${F(r2)} ${F(r2)} 0 0 1 ${F(b[0] + nx * r2)} ${F(b[1] + ny * r2)}Z`; };
   const ell = (C, rx, ry, rot) => { const c = P(C), co = Math.cos(rot), si = Math.sin(rot), x1 = c[0] - rx * co, y1 = c[1] - rx * si, x2 = c[0] + rx * co, y2 = c[1] + rx * si, r = F(rot / D); return `M${F(x1)} ${F(y1)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x2)} ${F(y2)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x1)} ${F(y1)}Z`; };
   /* окружение видно чуть сверху (PITCH) и с лёгкой перспективой: ближнее крупнее и размытее, дальнее мельче */
+  const MAXR = 8;      /* ни одна пылинка не крупнее 16 точек в поперечнике: это около 2,5 мм на экране iPhone */
   const PITCH = .19, RING = 68, Y0 = -(H - fy) / u - 12, YS = H / u + 24;      /* пылинки занимают весь экран по высоте, от пола под стопами до шапки */
   /* размеры от искры до большого пятна: 45% мелкие, 35% средние, 15% крупные, 5% огромные и тусклые; глубина от вплотную к камере до далеко за спиной */
   const motes = Array.from({length: 58}, (_, i) => { const q = rnd(i, 15), k = rnd(i, 17), r = k < .45 ? .45 + .7 * q : k < .8 ? 1.2 + 2 * q : k < .95 ? 4.5 + 6 * q : 13 + 9 * q;
@@ -1650,8 +1651,8 @@ function intro(force) {
     for (const m of motes) { const a = m.a + ts * .03 * (m.big ? -1 : 1), y = Y0 + (m.y + m.vy * ts) % YS, x = m.rad * Math.cos(a), z = m.rad * Math.sin(a), dz = -x * sn + z * cs, f = Math.max(.35, 1 + dz * .0011);
       const X = cx + (x * cs + z * sn) * u * f, Y = fy - y * u * f + dz * PITCH * u * .5;
       /* не в фокусе всё, что далеко от атлета: ближнее к камере расплывается сильно, дальнее — слабее и остаётся мелким */
-      const rr = (m.r + (dz > 0 ? dz * .1 : -dz * .022)) * u * f, edge = Math.min(1, (y - Y0) / 16, (Y0 + YS - y) / 26);
-      const op = Math.max(0, Math.min(.92, (m.big ? .3 : 1) * m.r * u * f / rr + (m.big ? .03 : .1)) * (.7 + .3 * Math.sin(ts * 1.5 + m.ph)) * edge * (UI.light ? .75 : 1));
+      const rr = Math.min(MAXR, (m.r + (dz > 0 ? dz * .1 : -dz * .022)) * u * f), edge = Math.min(1, (y - Y0) / 16, (Y0 + YS - y) / 26);
+      const op = Math.max(0, Math.min(.92, (m.big ? .34 : 1) * Math.min(m.r * u * f, MAXR) / rr + (m.big ? .05 : .1)) * (.7 + .3 * Math.sin(ts * 1.5 + m.ph)) * edge * (UI.light ? .75 : 1));
       if (X < -rr || X > W + rr || Y < -rr || Y > H + rr) { m.el.setAttribute('opacity', 0); continue; }
       set(m.el, {cx: F(X), cy: F(Y), r: F(rr), opacity: op.toFixed(2)}); const fr = dz > 14; if (fr !== m.front) { m.front = fr; (fr ? envF : envB).append(m.el); } } };
   /* пропорции по классической фигуре в восемь голов: ноги — половина роста, узкая стойка, руки до середины бедра */
