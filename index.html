@@ -197,7 +197,7 @@ section textarea{margin-bottom:12px;resize:vertical}
 #h-list span{display:block;font-size:13px;color:var(--soft)}
 .week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
 .week label{margin:6px 0 0}
-.week select{padding:8px;font-size:15px;margin-top:2px}
+.week select{padding:8px;margin-top:2px}
 #plan{margin:4px 0 8px;padding:0 0 10px;border-bottom:1px solid var(--line)}
 /* рекорд, разминочный, ощущение, оценка еды */
 .chip{position:relative}
@@ -236,7 +236,8 @@ i.q3{background:var(--bad);border-color:var(--bad)}
 .cal.now{border-color:var(--li)}
 .cal.sel{box-shadow:0 0 0 2px var(--li2)}
 .cal:disabled{opacity:.3}
-#rep textarea{font-size:14px}
+/* iPhone увеличивает экран при вводе в поле со шрифтом мельче 16px, поэтому у всех полей ровно 16px */
+input,textarea,select{font-size:16px!important}
 .txt em{font-style:normal;font-weight:500;font-size:11px;color:var(--li);border:1px solid var(--line);border-radius:9px;padding:1px 7px;margin-left:8px;white-space:nowrap;vertical-align:2px;text-decoration:none;display:inline-block}
 dialog .optl{display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 0;color:var(--ink);font-size:14px}
 dialog .optl input{width:22px;height:22px;flex:none;padding:0;accent-color:var(--li2)}
@@ -324,7 +325,7 @@ main>section[hidden]{display:none}
 dialog{width:min(92vw,440px);background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog label{display:block;font-size:13px;color:var(--soft);margin:12px 0 4px;-webkit-user-select:auto;user-select:auto}
-dialog input,dialog textarea{width:100%;font:16px/1.35 inherit;font-family:inherit;color:var(--ink);background:var(--well);border:1px solid var(--edge);border-radius:10px;padding:10px}
+dialog input,dialog textarea{width:100%;font:16px/1.35 "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--well);border:1px solid var(--edge);border-radius:10px;padding:10px}
 .acts{display:flex;gap:8px;margin-top:16px}
 .acts button{flex:1;height:46px;border:1px solid var(--edge);border-radius:23px;font-weight:600}
 #e-ok,#a-yes,#r-pic,#f-rep,#n-ok,#tip-yes{background:var(--li);border-color:var(--li);color:var(--on)}
@@ -1164,7 +1165,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.3';
+const APP_V = '2.3.1';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
