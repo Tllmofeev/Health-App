@@ -1111,7 +1111,7 @@ $('#types').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.new) return askName('new');
   focusId = selId = null;
-  if (!b.dataset.w && cur === today()) { const m0 = marks(); if (!m0.rest || m0.none) restEnter = true; }
+  if (!b.dataset.w) { const m0 = marks(); if (!m0.rest || m0.none) restEnter = true; }
   mark(b.dataset.w ? {rest:false, w:b.dataset.w} : {rest:true});
 });
 $('#b-focus').addEventListener('click', () => { UI.focus = !UI.focus; focusId = selId = null; keepUI(); build(); });
@@ -1396,7 +1396,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.23';
+const APP_V = '2.24';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1796,7 +1796,8 @@ const restScene = (() => {
     const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)', dark = UI.light ? 'var(--li)' : '#120d22', shade = UI.light ? 'rgba(80,50,160,.16)' : 'rgba(0,0,0,.5)';
     const dq = [[-30, 0, ZD], [-30, 192, ZD], [30, 192, ZD], [30, 0, ZD]], cardB = card.bottom - sr.top + scr.scrollTop;
     /* экран проектора — большое полотно на дальней стене, над головой сидящего: от края карточки до макушки */
-    const sy1 = fy - 150 * E.u, sy0 = Math.max(cardB + 10, Math.min(cardB + 24, sy1 - 96)); SR = {x0: Math.max(10, card.left - sr.left), x1: Math.min(W - 10, card.right - sr.left), y0: sy0, yc: Math.max(sy0 + 40, sy1), y1: Math.max(sy0 + 40, fy - 80 * E.u)};      /* полотно уходит вниз за человека: он, стул и столик стоят перед ним и вырезают в нём свой контур; yc — низ свободной части, где идёт картинка */
+    /* полотно — ровно в отмеченном Ильёй месте: 27–92 % ширины, от 42 точек под карточкой до поднятых за голову рук; руки и макушка заходят на нижний край и вырезают в нём контур */
+    const sy1 = fy - 128 * E.u, sy0 = Math.max(cardB + 10, Math.min(cardB + 42, sy1 - 110)); SR = {x0: W * .268, x1: W * .923, y0: sy0, yc: Math.max(sy0 + 40, sy1 - 6 * E.u), y1: Math.max(sy0 + 46, sy1)};
     svg.innerHTML = `<defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${F(fy - 180 * E.u)}" y2="${fy}"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient>
       <radialGradient id="rg"><stop offset="0" stop-color="var(--li2)" stop-opacity=".26"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient>
       <linearGradient id="rl" x1="0" x2="1"><stop offset="0" stop-color="${top}" stop-opacity=".55"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient>
@@ -1973,7 +1974,7 @@ const restScene = (() => {
   }, redraw() { if (on) { cancelAnimationFrame(raf); setup(); raf = requestAnimationFrame(frame); } }};
 })();
 let restEnter = false;
-function restSync() { let show = false; try { const m = marks(); show = tab === 'gym' && !!m.rest && !m.none && cur === today() && !editing; } catch {} const en = show && restEnter; if (show) restEnter = false; restScene.sync(show, en); }
+function restSync() { let show = false; try { const m = marks(); show = tab === 'gym' && !!m.rest && !m.none && !editing; } catch {} const en = show && restEnter; if (show) restEnter = false; restScene.sync(show, en); }
 
 /* заставка при запуске: силуэт атлета в профиль берёт гриф с пола и встаёт; камера по ходу движения обходит его и к броску смотрит спереди.
    На втором приседе он выбрасывает гриф вверх, и тот встаёт в шапку ровно в размер шкалы; от него расходятся волны и проявляются участки.
