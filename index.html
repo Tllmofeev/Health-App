@@ -1288,7 +1288,7 @@ $('#f-imp').addEventListener('change', async e => {
 });
 
 /* ---------- Долгое пользование: история, замеры, расписание, таблица, обновление ---------- */
-const APP_V = '2.13';
+const APP_V = '2.14';
 let META = {bk:0, snooze:0};
 try { const q = JSON.parse(localStorage.getItem('zal-meta')); if (q && typeof q === 'object') META = {bk:+q.bk||0, snooze:+q.snooze||0}; } catch {}
 const keepMeta = () => { try { localStorage.setItem('zal-meta', JSON.stringify(META)); } catch {} };
@@ -1614,15 +1614,19 @@ function intro(force) {
   const mk = (tag, at, into) => { const e = document.createElementNS(NSV, tag); for (const k in at) e.setAttribute(k, at[k]); (into || svg).append(e); return e; }, set = (e, at) => { for (const k in at) e.setAttribute(k, at[k]); };
   const top = UI.light ? 'var(--li2)' : '#f4edff', low = UI.light ? 'var(--li)' : 'var(--li2)';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<defs><linearGradient id="ig"><stop offset="0" stop-color="var(--li)" stop-opacity="0"/><stop offset=".5" stop-color="var(--li)" stop-opacity=".75"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><radialGradient id="ir"><stop offset="0" stop-color="var(--li2)" stop-opacity=".36"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient><linearGradient id="ib" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>`;
+  svg.innerHTML = `<defs><linearGradient id="ig"><stop offset="0" stop-color="var(--li)" stop-opacity="0"/><stop offset=".5" stop-color="var(--li)" stop-opacity=".75"/><stop offset="1" stop-color="var(--li)" stop-opacity="0"/></linearGradient><radialGradient id="ir"><stop offset="0" stop-color="var(--li2)" stop-opacity=".36"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient><linearGradient id="ib" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="var(--li)"/><stop offset="1" stop-color="${low}"/></linearGradient><radialGradient id="ibk"><stop offset="0" stop-color="${top}" stop-opacity=".6"/><stop offset=".6" stop-color="var(--li)" stop-opacity=".42"/><stop offset=".86" stop-color="var(--li2)" stop-opacity=".5"/><stop offset="1" stop-color="var(--li2)" stop-opacity="0"/></radialGradient></defs>`;
   const grad = svg.querySelector('#ib'), scene = mk('g', {});
   const glow = mk('ellipse', {cx, cy: fy, rx: W * .46, ry: 26 * u, fill: 'url(#ir)'}, scene), pulse = mk('ellipse', {cx, cy: fy, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, opacity: 0}, scene), shadow = mk('ellipse', {cx, cy: fy + 2, fill: 'var(--li2)', opacity: .3}, scene);
   mk('rect', {x: W * .06, y: fy, width: W * .88, height: 1.5, fill: 'url(#ig)'}, scene);
+  /* пространство сцены: круг с метками на полу и пылинки на разной глубине. Они стоят на месте, а камера обходит — так читается именно облёт, а не поворот фигуры */
+  const ringF = mk('path', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: .16}, scene), ringN = mk('path', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 1.5, 'stroke-linecap': 'round', opacity: .42}, scene), ringC = mk('ellipse', {cx, cy: fy, fill: 'none', stroke: 'var(--li)', 'stroke-width': 1, opacity: .14}, scene);
+  const envB = mk('g', {}, scene);
   const NP = 20, halo = mk('g', {fill: 'none', stroke: 'var(--li2)', 'stroke-width': 9 * u, 'stroke-linejoin': 'round', opacity: UI.light ? .1 : .13}, scene), fig = mk('g', {fill: 'url(#ib)'}, scene), layers = [halo, fig].map(g => Array.from({length: NP}, () => mk('path', {}, g)));
   const trail = [0, 1, 2].map(() => mk('rect', {fill: 'var(--li2)', opacity: 0}));
   const rnd = (i, k) => { const q = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return q - Math.floor(q); }, sparks = Array.from({length: 12}, () => mk('circle', {fill: top, opacity: 0})), dust = Array.from({length: 10}, () => mk('circle', {fill: 'var(--li2)', opacity: 0}, scene));
   const rings = [0, 1, 2].map(() => mk('rect', {fill: 'none', stroke: 'var(--li)', 'stroke-width': 2, opacity: 0}));
   const bar = mk('g', {}), rod = mk('rect', {fill: 'var(--li2)'}, bar), plates = [0, 1, 2, 3].map(i => mk('rect', {fill: i < 2 ? 'var(--li2)' : 'var(--li)', stroke: i < 2 ? 'var(--li2)' : 'var(--li)'}, bar)), hub = mk('circle', {fill: top, opacity: 0}, bar), grips = [0, 1].map(() => mk('circle', {r: 4.2 * u, fill: top}, mk('g', {})));
+  const envF = mk('g', {});
   const F = n => n.toFixed(1), L = (a, b, k) => a + (b - a) * k, D = Math.PI / 180;
   const io = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), out = t => 1 - Math.pow(1 - t, 3), inn = t => t * t, seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), bump = q => Math.sin(Math.PI * q);
   /* камера: th — угол обхода, 90° профиль, 0° вид спереди. Ось x — в стороны, y — вверх, z — вперёд */
@@ -1633,6 +1637,17 @@ function intro(force) {
     if (d < .5) { const r = Math.max(r1, r2); return `M${F(a[0] - r)} ${F(a[1])}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`; }
     const nx = -dy / d, ny = dx / d; return `M${F(a[0] + nx * r1)} ${F(a[1] + ny * r1)}A${F(r1)} ${F(r1)} 0 0 1 ${F(a[0] - nx * r1)} ${F(a[1] - ny * r1)}L${F(b[0] - nx * r2)} ${F(b[1] - ny * r2)}A${F(r2)} ${F(r2)} 0 0 1 ${F(b[0] + nx * r2)} ${F(b[1] + ny * r2)}Z`; };
   const ell = (C, rx, ry, rot) => { const c = P(C), co = Math.cos(rot), si = Math.sin(rot), x1 = c[0] - rx * co, y1 = c[1] - rx * si, x2 = c[0] + rx * co, y2 = c[1] + rx * si, r = F(rot / D); return `M${F(x1)} ${F(y1)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x2)} ${F(y2)}A${F(rx)} ${F(ry)} ${r} 1 0 ${F(x1)} ${F(y1)}Z`; };
+  /* окружение видно чуть сверху (PITCH) и с лёгкой перспективой: ближнее крупнее и размытее, дальнее мельче */
+  const PITCH = .19, RING = 68, motes = Array.from({length: 40}, (_, i) => { const big = i % 6 === 0; return {a: rnd(i, 11) * 6.283, rad: 42 + 235 * Math.pow(rnd(i, 12), .8), y: 4 + 220 * rnd(i, 13), vy: 1.2 + 3.2 * rnd(i, 14), r: big ? 5 + 5 * rnd(i, 15) : .9 + 2 * rnd(i, 15), ph: rnd(i, 16) * 6.283, big, front: null, el: mk('circle', {fill: 'url(#ibk)'}, envB)}; });
+  const env = ts => {
+    set(ringC, {rx: F(RING * u), ry: F(RING * u * PITCH)}); let far = '', near = '';
+    for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283, ln = i % 9 === 0 ? 13 : i % 3 === 0 ? 6 : 3, co = Math.cos(a), si = Math.sin(a), dz = -co * sn + si * cs, pt = rr => `${F(cx + (rr * co * cs + rr * si * sn) * u)} ${F(fy + rr * dz * PITCH * u)}`;
+      const d = `M${pt(RING)}L${pt(RING + ln)}`; if (dz > 0) near += d; else far += d; }
+    ringF.setAttribute('d', far); ringN.setAttribute('d', near);
+    for (const m of motes) { const a = m.a + ts * .035 * (m.big ? -1 : 1), y = (m.y + m.vy * ts) % 226, x = m.rad * Math.cos(a), z = m.rad * Math.sin(a), dz = -x * sn + z * cs, f = 1 + dz * .0012;
+      const X = cx + (x * cs + z * sn) * u * f, Y = fy - y * u * f + dz * PITCH * u, rr = (m.r + Math.abs(dz) * (m.big ? .11 : .075)) * u * f, edge = Math.min(1, y / 14, (226 - y) / 30);
+      const op = Math.max(0, Math.min(.9, (m.big ? .34 : .95) * m.r * u / rr + .05) * (.72 + .28 * Math.sin(ts * 1.4 + m.ph)) * edge * (UI.light ? .75 : 1));
+      set(m.el, {cx: F(X), cy: F(Y), r: F(rr), opacity: op.toFixed(2)}); const fr = dz > 14; if (fr !== m.front) { m.front = fr; (fr ? envF : envB).append(m.el); } } };
   /* пропорции по классической фигуре в восемь голов: ноги — половина роста, узкая стойка, руки до середины бедра */
   const SHIN = 40, THIGH = 44, SPINE = 56, UP = 30, FORE = 27, GX = 27;
   /* поза: s — глубина приседа 0…1, lean — наклон корпуса вперёд в градусах, lift — подъём на носки, hands — точки кистей в пространстве */
@@ -1677,7 +1692,7 @@ function intro(force) {
   const REL = (() => { const J = body(0, -5.5, 8, 1.9); return [0, J.sh[0][1] + UP + FORE - 2, 0]; })();
   const frame = now => { if (done) return; if (!t0) t0 = now; const t = now - t0;
     /* камера: первый подъём виден в профиль, обход идёт через замок и второй присед, к пружине взгляд строго спереди */
-    const th = 90 * (1 - io(seg(t, T.up1 - 220, T.d2 - 60))) * D; cs = Math.cos(th); sn = Math.sin(th);
+    const th = 90 * (1 - io(seg(t, T.up1 - 220, T.d2 - 60))) * D; cs = Math.cos(th); sn = Math.sin(th); env(t / 1000);
     let k = 0, bp, held = 1, nod = 0, rk = 1, J, hands;
     if (t < T.in) { const q = seg(t, 0, T.in); J = body(1 + .025 * bump(q), SQ + 1.5 * bump(q), 0, -.6 * bump(q)); bp = rack(J); nod = .1; }                                   /* сидит в приседе, собирается */
     else if (t < T.up1) { const q = seg(t, T.in, T.up1), e = io(q); J = body(1 - e, SQ * (1 - io(seg(q, .1, 1))) + 5 * bump(seg(q, 0, .6)), 0); bp = rack(J); nod = .1 * (1 - q); }   /* первый подъём: из ямы чуть наклон, затем выпрямление */
@@ -1701,18 +1716,19 @@ function intro(force) {
     hist.push(bx); while (hist.length > 14) hist.shift();
     trail.forEach((r, i) => { const h = hist[hist.length - 1 - (i + 1) * 3], on = t > T.drive + 40 && t < T.fly - 60 && h; if (!on) return r.setAttribute('opacity', 0); const w = h[2] * .8; set(r, {x: F(h[0] - w / 2), y: F(h[1] - 2), width: F(w), height: 4, rx: 2, opacity: (.26 - i * .08).toFixed(2)}); });
     /* пол: вспышки на подъёмах, тихое кольцо при касании грифом пола, большое на толчке, пыль из-под стоп */
-    const pq = seg(t, T.coil + 200, T.coil + 760); set(pulse, {rx: F((40 + 100 * out(pq)) * u), ry: F((6 + 13 * out(pq)) * u), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0});
+    const pq = seg(t, T.coil + 200, T.coil + 760); set(pulse, {rx: F((40 + 100 * out(pq)) * u), ry: F((40 + 100 * out(pq)) * u * PITCH), opacity: pq > 0 && pq < 1 ? (.55 * (1 - pq)).toFixed(2) : 0});
     glow.setAttribute('opacity', (1 + .3 * bump(seg(t, T.in, T.in + 600)) + .85 * bump(seg(t, T.coil + 120, T.coil + 700))).toFixed(2));
     dust.forEach((c, i) => { const q = seg(t, T.coil + 230, T.coil + 880); if (q <= 0 || q >= 1) return c.setAttribute('opacity', 0); const sd = i % 2 ? 1 : -1, e = out(q);
       set(c, {cx: F(cx + sd * (12 + (26 + 60 * rnd(i, 5)) * e) * u), cy: F(fy - (2 + (5 + 16 * rnd(i, 6)) * e * (1 - .55 * q)) * u), r: F((1.2 + 1.8 * rnd(i, 7)) * u * (1 - .4 * q)), opacity: (.5 * (1 - q)).toFixed(2)}); });
     sparks.forEach((c, i) => { const q = seg(t, T.fly, T.fly + 560); if (q <= 0 || q >= 1) return c.setAttribute('opacity', 0);
       const sd = i % 2 ? 1 : -1, ang = (sd > 0 ? 0 : Math.PI) + (rnd(i, 2) - .5) * 1.3, sp2 = 80 * (.5 + rnd(i, 3)), ee = out(q);
       set(c, {cx: F((sd > 0 ? B.right - 6 : B.left + 6) + Math.cos(ang) * sp2 * ee), cy: F(ty + Math.sin(ang) * sp2 * ee + 30 * q * q), r: F((1 + 1.4 * rnd(i, 4)) * (1 - q * .6)), opacity: (.85 * (1 - q)).toFixed(2)}); });
-    scene.style.opacity = Math.min(seg(t, 0, 320), 1 - seg(t, T.fly - 320, T.fly - 20));
+    scene.style.opacity = envF.style.opacity = Math.min(seg(t, 0, 320), 1 - seg(t, T.fly - 320, T.fly - 20));
     bar.style.opacity = Math.min(seg(t, 0, 320), 1 - seg(t, T.fly + 180, T.fly + 460));
     if (t >= T.fly) { land(); box.style.background = 'transparent'; box.style.pointerEvents = 'none';
       rings.forEach((r, i) => { const q = seg(t, T.fly + i * 150, T.fly + 560 + i * 150), ee = out(q), gx = 8 + 60 * ee, gy = 4 + 30 * ee; set(r, {x: F(B.left - gx), y: F(ty - 16 - gy), width: F(B.width + 2 * gx), height: F(32 + 2 * gy), rx: F(16 + gy), opacity: q > 0 && q < 1 ? (.5 * (1 - q)).toFixed(2) : 0}); }); }
     if (t < T.end) raf = requestAnimationFrame(frame); else finish(); };
+  env(0);
   { const J = body(1, SQ, 0), p0 = rack(J); draw(J, [0, 1].map(i => [(i ? 1 : -1) * GX, p0[1], p0[2]]), .1, 1); drawBar(p0, 0); }
   raf = requestAnimationFrame(frame);
 }
